@@ -112,16 +112,49 @@
     }
     input, textarea, select {
       min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
       -webkit-user-select: text;
       user-select: text;
     }
-    /* iOS Safari Fix: Prevent auto-zoom & viewport jump when focusing inputs < 16px */
-    @media (max-width: 767px) {
-      input:not([type="checkbox"]):not([type="radio"]),
-      textarea,
-      select {
-        font-size: 16px !important;
-      }
+    /* iOS Safari Fix: Normalize native date/time & select box sizing so they never overflow or mismatch height */
+    input[type="date"],
+    input[type="time"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      height: 42px;
+      line-height: 1.25;
+      font-size: 13px !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      overflow: hidden;
+    }
+    input[type="date"]::-webkit-date-and-time-value,
+    input[type="time"]::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+      min-height: 1.25em;
+    }
+    .ios-date-compact {
+      height: 38px !important;
+      font-size: 12.5px !important;
+    }
+    select.ios-select {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 42px;
+      padding-right: 2rem !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748B'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.6rem center;
+      background-size: 1rem 1rem;
+    }
+    select.ios-select-compact {
+      height: 38px !important;
     }
     .modal-sheet-scroll {
       overscroll-behavior: contain;
@@ -947,21 +980,21 @@
             <span class="font-normal text-slate-400 ml-1">最多支援 14 天深度慢旅</span>
           </label>
           <div class="grid grid-cols-2 gap-2.5">
-            <div>
+            <div class="min-w-0">
               <span class="block text-[10px] font-semibold text-slate-400 mb-1">出發日</span>
               <input
                 v-model="newTripForm.startDate"
                 type="date"
-                class="w-full bg-[#F9F8F4] border border-slate-200/90 rounded-2xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:bg-white"
+                class="w-full min-w-0 bg-[#F9F8F4] border border-slate-200/90 rounded-2xl px-2.5 font-bold text-slate-800 focus:outline-none focus:bg-white"
               />
             </div>
-            <div>
+            <div class="min-w-0">
               <span class="block text-[10px] font-semibold text-slate-400 mb-1">回程日</span>
               <input
                 v-model="newTripForm.endDate"
                 :min="newTripForm.startDate"
                 type="date"
-                class="w-full bg-[#F9F8F4] border border-slate-200/90 rounded-2xl px-3 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:bg-white"
+                class="w-full min-w-0 bg-[#F9F8F4] border border-slate-200/90 rounded-2xl px-2.5 font-bold text-slate-800 focus:outline-none focus:bg-white"
               />
             </div>
           </div>
@@ -2318,18 +2351,18 @@
 
             <form @submit.prevent="saveItinerary" class="space-y-3.5">
               <!-- Day Switcher (Cross-Day Move) + Category -->
-              <div class="grid grid-cols-2 gap-3">
-                <div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">所屬天數（可跨天搬移）</label>
-                  <select v-model.number="itineraryForm.day" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none">
+                  <select v-model.number="itineraryForm.day" class="ios-select w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px] font-semibold text-slate-800 focus:outline-none">
                     <option v-for="d in sortedDays" :key="'form-day-' + d" :value="d">
                       Day {{ d }} · {{ getDayDateLabel(d) }}
                     </option>
                   </select>
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">分類</label>
-                  <select v-model="itineraryForm.category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none">
+                  <select v-model="itineraryForm.category" class="ios-select w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px] font-semibold text-slate-800 focus:outline-none">
                     <option v-for="cat in categories" :key="cat" :value="cat">{{ cat }}</option>
                   </select>
                 </div>
@@ -2569,13 +2602,13 @@
 
             <form @submit.prevent="saveExpense" class="space-y-3.5">
               <div class="grid grid-cols-2 gap-2.5">
-                <div>
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">消費日期</label>
-                  <input v-model="expenseForm.date" type="date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none" />
+                  <input v-model="expenseForm.date" type="date" required class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 font-semibold text-slate-800 focus:outline-none" />
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">消費類別</label>
-                  <select v-model="expenseForm.category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none">
+                  <select v-model="expenseForm.category" class="ios-select w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px] font-semibold text-slate-800 focus:outline-none">
                     <option v-for="cat in expenseCategories" :key="'opt-' + cat" :value="cat">{{ cat }}</option>
                   </select>
                 </div>
@@ -2612,13 +2645,13 @@
               </div>
 
               <div class="grid grid-cols-3 gap-2.5">
-                <div class="col-span-2">
+                <div class="col-span-2 min-w-0">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">金額</label>
-                  <input v-model.number="expenseForm.amount" type="number" step="any" min="0.01" required placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none" />
+                  <input v-model.number="expenseForm.amount" type="number" step="any" min="0.01" required placeholder="0" class="w-full h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 text-sm font-bold focus:outline-none" />
                 </div>
-                <div>
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">幣別</label>
-                  <select v-model="expenseForm.currency" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-sm font-bold focus:outline-none">
+                  <select v-model="expenseForm.currency" class="ios-select w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[13px] font-bold text-slate-800 focus:outline-none">
                     <option v-if="activeTrip.currencyCode !== 'TWD'" :value="activeTrip.currencyCode">{{ activeTrip.currencySymbol }} {{ activeTrip.currencyCode }}</option>
                     <option value="TWD">NT$ TWD</option>
                   </select>
@@ -3135,32 +3168,44 @@
                       <span class="text-xs font-bold text-slate-800">{{ flightEditId ? '編輯航班' : '新增航班卡片' }}</span>
                       <button type="button" @click="flightFormOpen = false" class="text-[11px] text-slate-400 hover:text-slate-700 font-semibold">取消</button>
                     </div>
-                    <div class="grid grid-cols-3 gap-2">
-                      <select v-model="flightForm.direction" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">
-                        <option value="去程">去程</option>
-                        <option value="回程">回程</option>
-                        <option value="轉機">轉機</option>
-                      </select>
-                      <input v-model="flightForm.flightNo" type="text" required placeholder="班機號 (如 CI834)" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-mono font-bold uppercase" />
-                      <input v-model="flightForm.date" type="date" class="bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-xs font-semibold" />
-                    </div>
                     <div class="grid grid-cols-2 gap-2">
-                      <input v-model="flightForm.airline" type="text" placeholder="航空公司 (如 中華航空)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
-                      <input v-model="flightForm.pnr" type="text" placeholder="訂位代號 PNR (選填)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono uppercase" />
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <div class="bg-slate-50 rounded-xl p-2 border border-slate-200/80 space-y-1.5">
-                        <div class="text-[10px] font-bold text-slate-400">出發機場 / 航廈 / 時間</div>
-                        <input v-model="flightForm.depAirport" type="text" placeholder="TPE 桃園 T2" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold" />
-                        <input v-model="flightForm.depTime" type="time" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">航段方向</label>
+                        <select v-model="flightForm.direction" class="ios-select ios-select-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[13px] font-bold text-slate-800">
+                          <option value="去程">去程</option>
+                          <option value="回程">回程</option>
+                          <option value="轉機">轉機</option>
+                        </select>
                       </div>
-                      <div class="bg-slate-50 rounded-xl p-2 border border-slate-200/80 space-y-1.5">
-                        <div class="text-[10px] font-bold text-slate-400">抵達機場 / 航廈 / 時間</div>
-                        <input v-model="flightForm.arrAirport" type="text" placeholder="NRT 成田 T2" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold" />
-                        <input v-model="flightForm.arrTime" type="time" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">班機編號</label>
+                        <input v-model="flightForm.flightNo" type="text" required placeholder="如 CI834" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[13px] font-mono font-bold uppercase" />
                       </div>
                     </div>
-                    <input v-model="flightForm.note" type="text" placeholder="行李額度、座位號或報到提醒 (選填)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+                    <div class="grid grid-cols-2 gap-2">
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">出發日期</label>
+                        <input v-model="flightForm.date" type="date" class="ios-date-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 font-semibold text-slate-800" />
+                      </div>
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">訂位代號 PNR</label>
+                        <input v-model="flightForm.pnr" type="text" placeholder="選填" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[13px] font-mono uppercase" />
+                      </div>
+                    </div>
+                    <input v-model="flightForm.airline" type="text" placeholder="航空公司 (如 中華航空、星宇航空)" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px]" />
+                    <div class="grid grid-cols-2 gap-2">
+                      <div class="min-w-0 bg-slate-50 rounded-xl p-2 border border-slate-200/80 space-y-1.5">
+                        <div class="text-[10px] font-bold text-slate-400">出發機場 / 時間</div>
+                        <input v-model="flightForm.depAirport" type="text" placeholder="TPE 桃園 T2" class="w-full h-[36px] bg-white border border-slate-200 rounded-lg px-2.5 text-[12.5px] font-semibold" />
+                        <input v-model="flightForm.depTime" type="time" class="ios-date-compact w-full min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 font-bold" />
+                      </div>
+                      <div class="min-w-0 bg-slate-50 rounded-xl p-2 border border-slate-200/80 space-y-1.5">
+                        <div class="text-[10px] font-bold text-slate-400">抵達機場 / 時間</div>
+                        <input v-model="flightForm.arrAirport" type="text" placeholder="NRT 成田 T2" class="w-full h-[36px] bg-white border border-slate-200 rounded-lg px-2.5 text-[12.5px] font-semibold" />
+                        <input v-model="flightForm.arrTime" type="time" class="ios-date-compact w-full min-w-0 bg-white border border-slate-200 rounded-lg px-2.5 font-bold" />
+                      </div>
+                    </div>
+                    <input v-model="flightForm.note" type="text" placeholder="行李額度、座位號或報到提醒 (選填)" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px]" />
                     <button type="submit" class="btn-theme-primary w-full py-2.5 rounded-xl text-xs font-bold active:scale-[0.98] transition">
                       {{ flightEditId ? '儲存航班變更' : '加入航班檔案夾' }}
                     </button>
@@ -3249,27 +3294,40 @@
                       <span class="text-xs font-bold text-slate-800">{{ hotelEditId ? '編輯住宿' : '新增住宿卡片' }}</span>
                       <button type="button" @click="hotelFormOpen = false" class="text-[11px] text-slate-400 hover:text-slate-700 font-semibold">取消</button>
                     </div>
-                    <input v-model="hotelForm.name" type="text" required placeholder="飯店名稱（中／英文，例：Jace Siam Hotel）" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold" />
-                    <textarea v-model="hotelForm.localAddress" rows="2" placeholder="當地語言地址或英文地址（給司機看大字卡會超大顯示這欄）" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs resize-none"></textarea>
-                    <div class="grid grid-cols-2 gap-2">
-                      <div>
-                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">入住日 / 時間</label>
-                        <div class="flex gap-1">
-                          <input v-model="hotelForm.checkInDate" type="date" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-xs" />
-                          <input v-model="hotelForm.checkInTime" type="time" class="w-20 bg-slate-50 border border-slate-200 rounded-xl px-1.5 py-1.5 text-xs" />
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-400 mb-1">飯店名稱</label>
+                      <input v-model="hotelForm.name" type="text" required placeholder="中／英文名稱（例：Jace Siam Hotel）" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px] font-semibold text-slate-800 focus:outline-none focus:bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-400 mb-1">當地或英文地址（給司機看大字卡用）</label>
+                      <textarea v-model="hotelForm.localAddress" rows="3" placeholder="貼上飯店完整地址..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[12.5px] leading-relaxed text-slate-800 resize-none focus:outline-none focus:bg-white"></textarea>
+                    </div>
+                    <!-- Check-in & Check-out: Separate clean rows on mobile so date & time never crush -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">入住日期 / 時間</label>
+                        <div class="grid grid-cols-[minmax(0,1fr)_6.75rem] gap-1.5">
+                          <input v-model="hotelForm.checkInDate" type="date" class="ios-date-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 font-semibold text-slate-800" />
+                          <input v-model="hotelForm.checkInTime" type="time" class="ios-date-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2 font-semibold text-slate-800" />
                         </div>
                       </div>
-                      <div>
-                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">退房日 / 時間</label>
-                        <div class="flex gap-1">
-                          <input v-model="hotelForm.checkOutDate" type="date" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-xs" />
-                          <input v-model="hotelForm.checkOutTime" type="time" class="w-20 bg-slate-50 border border-slate-200 rounded-xl px-1.5 py-1.5 text-xs" />
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">退房日期 / 時間</label>
+                        <div class="grid grid-cols-[minmax(0,1fr)_6.75rem] gap-1.5">
+                          <input v-model="hotelForm.checkOutDate" type="date" class="ios-date-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 font-semibold text-slate-800" />
+                          <input v-model="hotelForm.checkOutTime" type="time" class="ios-date-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2 font-semibold text-slate-800" />
                         </div>
                       </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                      <input v-model="hotelForm.bookingRef" type="text" placeholder="訂房編號 (Agoda / Booking)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono" />
-                      <input v-model="hotelForm.note" type="text" placeholder="備註 (含早餐、寄放行李...)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">訂房編號</label>
+                        <input v-model="hotelForm.bookingRef" type="text" placeholder="Agoda / Booking" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[12.5px] font-mono text-slate-800 focus:outline-none focus:bg-white" />
+                      </div>
+                      <div class="min-w-0">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">備註</label>
+                        <input v-model="hotelForm.note" type="text" placeholder="含早餐、寄放行李..." class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[12.5px] text-slate-800 focus:outline-none focus:bg-white" />
+                      </div>
                     </div>
                     <button type="submit" class="btn-theme-primary w-full py-2.5 rounded-xl text-xs font-bold active:scale-[0.98] transition">
                       {{ hotelEditId ? '儲存住宿變更' : '加入住宿檔案夾' }}
@@ -3396,7 +3454,7 @@
 
                 <!-- Quick Add Packing Item -->
                 <form @submit.prevent="addPackingItem" class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-2">
-                  <select v-model="packingForm.category" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 sm:w-32 shrink-0">
+                  <select v-model="packingForm.category" class="ios-select ios-select-compact bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[12.5px] font-bold text-slate-700 sm:w-32 shrink-0">
                     <option v-for="cat in packingCategories" :key="'pk-opt-' + cat" :value="cat">{{ cat }}</option>
                   </select>
                   <div class="flex gap-2 flex-1">
@@ -3517,7 +3575,7 @@
                     </div>
                     <div>
                       <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">幣別</label>
-                      <select v-model="shoppingForm.currency" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold">
+                      <select v-model="shoppingForm.currency" class="ios-select ios-select-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2 text-[12.5px] font-bold text-slate-800">
                         <option v-if="activeTrip.currencyCode !== 'TWD'" :value="activeTrip.currencyCode">{{ activeTrip.currencySymbol }} {{ activeTrip.currencyCode }}</option>
                         <option value="TWD">NT$ TWD</option>
                       </select>
