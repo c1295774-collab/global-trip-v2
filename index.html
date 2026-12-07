@@ -4249,28 +4249,89 @@
                 <i class="fa-solid fa-print text-xs"></i>
               </span>
               <div class="min-w-0">
-                <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">列印版行程表預覽（A4 紙本 / 另存 PDF）</h3>
-                <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">勾選要列印的區塊，點擊「列印 / 存 PDF」即可輸出乾淨手冊</p>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">列印版行程表預覽（A4 / PDF）</h3>
+                <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">支援直接產生 PDF 檔案或呼叫系統列印</p>
               </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                @click="triggerPrintDossier"
-                class="btn-theme-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
+                @click="downloadDossierPdf"
+                :disabled="isGeneratingPdf"
+                class="btn-theme-primary px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95 transition disabled:opacity-60"
+                title="直接將下方手冊轉成 A4 PDF 檔案（iPhone / LINE / PWA 皆可用）"
               >
-                <i class="fa-solid fa-file-pdf"></i>
-                <span>列印 / 存 PDF</span>
+                <i :class="isGeneratingPdf ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-file-pdf'"></i>
+                <span>{{ isGeneratingPdf ? '產生中...' : '直接存 PDF' }}</span>
               </button>
               <button
                 type="button"
-                @click="printModal.open = false"
+                @click="triggerPrintDossier"
+                class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
+                title="呼叫瀏覽器原生列印視窗"
+              >
+                <i class="fa-solid fa-print text-[11px]"></i>
+                <span class="hidden sm:inline">系統列印</span>
+              </button>
+              <button
+                type="button"
+                @click="closePrintModal"
                 class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition"
               >
                 <i class="fa-solid fa-xmark text-sm"></i>
               </button>
             </div>
+          </div>
+
+          <!-- Generated PDF Ready Banner (Guarantees 1-tap iOS Share / Save to Files / Open) -->
+          <div
+            v-if="readyPdf.blobUrl"
+            class="rounded-2xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2 flex-wrap"
+          >
+            <div class="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 min-w-0">
+              <i class="fa-solid fa-circle-check text-emerald-600 shrink-0"></i>
+              <span class="truncate">PDF 已產生：{{ readyPdf.fileName }}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                v-if="canNativeSharePdf"
+                type="button"
+                @click="shareGeneratedPdf"
+                class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold active:scale-95 transition flex items-center gap-1"
+              >
+                <i class="fa-solid fa-arrow-up-from-bracket text-[10px]"></i>
+                <span>存到檔案 / 分享</span>
+              </button>
+              <a
+                :href="readyPdf.blobUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100/70 text-emerald-800 border border-emerald-200 text-[11px] font-bold active:scale-95 transition"
+              >
+                開啟預覽
+              </a>
+              <a
+                :href="readyPdf.blobUrl"
+                :download="readyPdf.fileName"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100/70 text-emerald-800 border border-emerald-200 text-[11px] font-bold active:scale-95 transition"
+              >
+                下載
+              </a>
+            </div>
+          </div>
+
+          <!-- Concise iOS Helper Tip -->
+          <div
+            v-if="isIosDevice && !readyPdf.blobUrl"
+            class="rounded-xl bg-amber-50/90 border border-amber-200/70 px-3 py-1.5 text-[10.5px] text-amber-900 flex items-center gap-1.5 leading-snug"
+          >
+            <i class="fa-brands fa-apple text-xs text-amber-700 shrink-0"></i>
+            <span>
+              {{ isIosInAppOrPwa
+                ? '偵測到 iPhone App 內建視窗：請直接點「直接存 PDF」，或用 Safari 開啟後點底部分享鍵 → 列印。'
+                : 'iPhone 建議點「直接存 PDF」產檔；若點「系統列印」，可在預覽畫面點右上分享鍵 → 儲存到「檔案」。' }}
+            </span>
           </div>
 
           <!-- Printable Sections Toggle Pills -->
@@ -6959,7 +7020,7 @@
           }
           if (modalKey === 'tripEdit') { tripEditModal.value.open = false; return; }
           if (modalKey === 'tripDuplicate') { tripDuplicateModal.value.open = false; return; }
-          if (modalKey === 'print') { printModal.value.open = false; return; }
+          if (modalKey === 'print') { closePrintModal(); return; }
           if (modalKey === 'translator') translatorModal.value.open = false;
           if (modalKey === 'sync') syncModal.value.open = false;
         };
@@ -9109,25 +9170,190 @@
           syncModal.value = { open: true, tab };
         };
 
+        const isIosDevice = computed(() => {
+          if (typeof navigator === 'undefined') return false;
+          const ua = navigator.userAgent || '';
+          return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        });
+
+        const isIosInAppOrPwa = computed(() => {
+          if (!isIosDevice.value || typeof navigator === 'undefined') return false;
+          const ua = navigator.userAgent || '';
+          const standalone = Boolean(window.navigator?.standalone) || window.matchMedia?.('(display-mode: standalone)')?.matches;
+          const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+          return standalone || inApp;
+        });
+
+        const isGeneratingPdf = ref(false);
+        const readyPdf = ref({ blobUrl: '', fileName: '', file: null });
+        const canNativeSharePdf = computed(() => {
+          if (!readyPdf.value.file || typeof navigator === 'undefined' || !navigator.share) return false;
+          try {
+            return typeof navigator.canShare === 'function'
+              ? navigator.canShare({ files: [readyPdf.value.file] })
+              : true;
+          } catch {
+            return false;
+          }
+        });
+
+        const revokeReadyPdf = () => {
+          if (readyPdf.value.blobUrl) {
+            try { URL.revokeObjectURL(readyPdf.value.blobUrl); } catch {}
+          }
+          readyPdf.value = { blobUrl: '', fileName: '', file: null };
+        };
+
+        watch(printOptions, () => {
+          if (readyPdf.value.blobUrl) revokeReadyPdf();
+        }, { deep: true });
+
         const openPrintModal = () => {
           if (!activeTrip.value) return;
           blurActiveInput();
           ensureTripToolkitArrays(activeTrip.value);
+          revokeReadyPdf();
           printModal.value.open = true;
         };
 
+        const closePrintModal = () => {
+          revokeReadyPdf();
+          printModal.value.open = false;
+        };
+
+        // CRITICAL iOS Safari Fix: Invoke window.print() SYNCHRONOUSLY inside click handler
+        // (No nextTick / setTimeout, otherwise iOS drops user-gesture activation and ignores print!)
         const triggerPrintDossier = () => {
           blurActiveInput();
-          nextTick(() => {
-            setTimeout(() => {
-              try {
-                window.print();
-              } catch (err) {
-                console.error('Print error:', err);
-                showToast('此瀏覽器不支援直接列印，請改用 Safari / Chrome 開啟', 'fa-solid fa-circle-exclamation');
-              }
-            }, 80);
+          if (isIosInAppOrPwa.value) {
+            showToast('iPhone 內建視窗限制系統列印，建議改點「直接存 PDF」！', 'fa-solid fa-circle-info');
+          }
+          try {
+            window.print();
+          } catch (err) {
+            console.error('Print error:', err);
+            showToast('此瀏覽器不支援直接列印，請改點「直接存 PDF」', 'fa-solid fa-circle-exclamation');
+          }
+        };
+
+        let html2pdfLoaderPromise = null;
+        const ensureHtml2PdfLoaded = () => {
+          if (window.html2pdf) return Promise.resolve(window.html2pdf);
+          if (html2pdfLoaderPromise) return html2pdfLoaderPromise;
+          html2pdfLoaderPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+            script.async = true;
+            script.onload = () => {
+              if (window.html2pdf) resolve(window.html2pdf);
+              else reject(new Error('html2pdf 未成功載入'));
+            };
+            script.onerror = () => {
+              html2pdfLoaderPromise = null;
+              reject(new Error('PDF 元件載入失敗，請檢查網路連線'));
+            };
+            document.head.appendChild(script);
           });
+          return html2pdfLoaderPromise;
+        };
+
+        const downloadDossierPdf = async () => {
+          if (!activeTrip.value || isGeneratingPdf.value) return;
+          const paperEl = document.getElementById('print-dossier-paper');
+          if (!paperEl) return;
+
+          blurActiveInput();
+          revokeReadyPdf();
+          isGeneratingPdf.value = true;
+          showToast('正在排版並產生 A4 PDF，請稍候...', 'fa-solid fa-file-pdf');
+
+          let sandbox = null;
+          try {
+            const html2pdfLib = await ensureHtml2PdfLoaded();
+            if (document.fonts && document.fonts.ready) {
+              await document.fonts.ready;
+            }
+
+            const dateTag = getTodayIsoDate().replace(/-/g, '');
+            const safeCity = (activeTrip.value.destinationName || 'trip')
+              .replace(/[\\/:*?"<>|\s]+/g, '_')
+              .slice(0, 24);
+            const fileName = `全球旅伴_${safeCity}_行程手冊_${dateTag}.pdf`;
+
+            // Clone into clean A4-width container behind overlay so even 390px iPhone produces crisp A4 layout
+            sandbox = document.createElement('div');
+            sandbox.style.cssText = 'position:fixed;left:0;top:0;width:760px;background:#ffffff;padding:24px;z-index:-1;pointer-events:none;box-sizing:border-box;';
+            const clone = paperEl.cloneNode(true);
+            clone.removeAttribute('id');
+            clone.style.boxShadow = 'none';
+            clone.style.border = 'none';
+            clone.style.borderRadius = '0';
+            clone.style.padding = '0';
+            clone.style.margin = '0';
+            sandbox.appendChild(clone);
+            document.body.appendChild(sandbox);
+
+            const opt = {
+              margin: [10, 10, 10, 10],
+              filename: fileName,
+              image: { type: 'jpeg', quality: 0.94 },
+              html2canvas: {
+                scale: isIosDevice.value ? 1.5 : 2,
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#FFFFFF',
+                windowWidth: 800
+              },
+              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+              pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+            };
+
+            const pdfBlob = await html2pdfLib().set(opt).from(clone).outputPdf('blob');
+            const blobUrl = URL.createObjectURL(pdfBlob);
+            let pdfFile = null;
+            try {
+              pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+            } catch {}
+
+            readyPdf.value = { blobUrl, fileName, file: pdfFile };
+
+            // Trigger direct download immediately (works on Desktop, Android & iOS Safari)
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast(
+              isIosDevice.value
+                ? 'PDF 已產生！若未自動下載，請點上方「存到檔案 / 分享」或「開啟預覽」'
+                : `已下載 PDF：${fileName}`
+            );
+          } catch (err) {
+            console.error('downloadDossierPdf error:', err);
+            showToast('PDF 產檔失敗，請改用「系統列印」或確認網路連線', 'fa-solid fa-circle-exclamation');
+          } finally {
+            if (sandbox && sandbox.parentNode) {
+              sandbox.parentNode.removeChild(sandbox);
+            }
+            isGeneratingPdf.value = false;
+          }
+        };
+
+        const shareGeneratedPdf = async () => {
+          if (!readyPdf.value.file || !navigator.share) return;
+          try {
+            await navigator.share({
+              files: [readyPdf.value.file],
+              title: readyPdf.value.fileName
+            });
+          } catch (err) {
+            if (err?.name !== 'AbortError') {
+              console.warn('Share PDF fallback:', err);
+              if (readyPdf.value.blobUrl) window.open(readyPdf.value.blobUrl, '_blank');
+            }
+          }
         };
 
         const buildBackupPayload = (scope = 'current') => {
@@ -9395,7 +9621,7 @@
         const handleKeydown = (e) => {
           if (e.key !== 'Escape') return;
           if (bigCard.value.open) { bigCard.value.open = false; return; }
-          if (printModal.value.open) { printModal.value.open = false; return; }
+          if (printModal.value.open) { closePrintModal(); return; }
           if (confirmModal.value.open) { confirmModal.value.open = false; return; }
           if (tripEditModal.value.open) { tripEditModal.value.open = false; return; }
           if (tripDuplicateModal.value.open) { tripDuplicateModal.value.open = false; return; }
@@ -9414,6 +9640,7 @@
 
         onUnmounted(() => {
           destroyPickerMap();
+          revokeReadyPdf();
           if (unsubTrips) unsubTrips();
           if (unsubAuth) unsubAuth();
           window.removeEventListener('resize', handleWindowResize);
@@ -9615,8 +9842,16 @@
           importTextInput,
           printModal,
           printOptions,
+          isIosDevice,
+          isIosInAppOrPwa,
+          isGeneratingPdf,
+          readyPdf,
+          canNativeSharePdf,
           openPrintModal,
+          closePrintModal,
           triggerPrintDossier,
+          downloadDossierPdf,
+          shareGeneratedPdf,
           exportTripJson,
           copyBackupJson,
           triggerImportFile,
