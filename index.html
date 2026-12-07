@@ -464,20 +464,35 @@
 
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <h1 class="font-theme-display text-[15px] sm:text-base font-bold text-slate-900 leading-tight truncate">
+            <h1
+              @click="activeTrip && openTripEditModal(activeTrip)"
+              class="font-theme-display text-[15px] sm:text-base font-bold text-slate-900 leading-tight truncate"
+              :class="activeTrip ? 'cursor-pointer hover:opacity-75 transition' : ''"
+              :title="activeTrip ? '點擊修改專案名稱與設定' : ''"
+            >
               {{ activeTrip ? activeTrip.destinationName : '全球慢旅公版' }}
             </h1>
-            <span
+            <button
               v-if="activeTrip"
-              class="hidden sm:inline-block shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-md border"
-              :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary, borderColor: activeTheme.primaryBorder }"
+              type="button"
+              @click="openTripEditModal(activeTrip)"
+              class="shrink-0 w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition active:scale-90"
+              title="改名、改日期或切換風格"
             >
-              {{ activeTheme.badgeName }}
+              <i class="fa-solid fa-pen text-[9px]"></i>
+            </button>
+            <span
+              v-if="activeTrip && getTripCountdown(activeTrip)"
+              class="hidden md:inline-flex items-center gap-1 shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-md border"
+              :class="getTripCountdown(activeTrip).badgeClass"
+            >
+              <i :class="getTripCountdown(activeTrip).icon" class="text-[8px]"></i>
+              <span>{{ getTripCountdown(activeTrip).label }}</span>
             </span>
           </div>
           <p class="text-[11px] text-slate-400 font-medium truncate mt-0.5">
             <template v-if="activeTrip">
-              {{ getTripDateRange(activeTrip) }} · {{ activeTrip.days.length }}天
+              {{ getTripDateRange(activeTrip) }} · {{ activeTrip.days.length }}天<span v-if="getTripCountdown(activeTrip)" class="md:hidden font-semibold" :style="{ color: activeTheme.primary }"> · {{ getTripCountdown(activeTrip).label }}</span>
             </template>
             <template v-else>
               輸入目的地，自動切換匯率・翻譯・風格
@@ -567,8 +582,8 @@
         class="home-hero card-theme rounded-[28px] p-5 border shadow-[0_4px_24px_rgba(15,23,42,0.04)] text-center relative overflow-hidden transition-all duration-500"
         :class="activeTheme.patternClass"
       >
-        <!-- Destination Visual Style Tag -->
-        <div class="flex justify-center mb-2">
+        <!-- Destination Visual Style & Departure Countdown Tag -->
+        <div class="flex items-center justify-center flex-wrap gap-1.5 mb-2">
           <span
             class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border shadow-sm bg-white/85 backdrop-blur-sm transition-all duration-300"
             :style="{ color: activeTheme.primary, borderColor: activeTheme.primaryBorder }"
@@ -577,6 +592,14 @@
             <span>{{ activeHeroCountry.name }}</span>
             <span class="opacity-35">·</span>
             <span>{{ activeHeroMeta.badge }}</span>
+          </span>
+          <span
+            v-if="activeTrip && !detectedPreview && getTripCountdown(activeTrip)"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border shadow-sm backdrop-blur-sm"
+            :class="getTripCountdown(activeTrip).badgeClass"
+          >
+            <i :class="getTripCountdown(activeTrip).icon" class="text-[9px]"></i>
+            <span>{{ getTripCountdown(activeTrip).label }}</span>
           </span>
         </div>
 
@@ -1048,12 +1071,12 @@
         </button>
       </section>
 
-      <!-- My Created Trips Switcher (Independent Trips List) -->
-      <section class="home-trips space-y-2.5">
+      <!-- My Created Trips Switcher (Active + Archived Independent Projects) -->
+      <section class="home-trips space-y-3">
         <div class="flex items-center justify-between gap-2 px-1">
           <h3 class="text-xs font-bold text-slate-700 flex items-center gap-1.5 min-w-0 truncate">
             <i class="fa-solid fa-suitcase-rolling text-theme-primary shrink-0"></i>
-            <span class="truncate">我的獨立旅程列表 ({{ trips.length }})</span>
+            <span class="truncate">進行中旅程 ({{ activeTrips.length }})</span>
           </h3>
           <div class="flex items-center gap-1.5 shrink-0">
             <button
@@ -1068,32 +1091,45 @@
           </div>
         </div>
 
-        <div class="space-y-2.5">
+        <div v-if="activeTrips.length === 0" class="card-theme rounded-2xl p-5 border border-dashed border-slate-300 text-center space-y-1.5">
+          <p class="text-xs font-semibold text-slate-500">目前所有旅程皆已封存收納</p>
+          <p class="text-[11px] text-slate-400">可於上方建立新旅程，或展開下方「已封存旅程」解除封存</p>
+        </div>
+
+        <div v-else class="space-y-2.5">
           <div
-            v-for="trip in trips"
+            v-for="trip in activeTrips"
             :key="trip.id"
             @click="switchActiveTrip(trip.id)"
-            class="card-theme rounded-2xl p-3.5 border shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition cursor-pointer flex items-center justify-between gap-3"
+            class="card-theme rounded-2xl p-3.5 border shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition cursor-pointer space-y-2.5"
             :style="activeTripId === trip.id
               ? { borderColor: getThemeByKey(trip.themeKey).primary, boxShadow: `0 0 0 2px ${getThemeByKey(trip.themeKey).primary}26` }
               : {}"
           >
-            <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-start gap-3 min-w-0">
               <div
                 class="w-11 h-11 rounded-2xl flex items-center justify-center text-xl shrink-0 shadow-sm"
                 :style="{ backgroundColor: getThemeByKey(trip.themeKey).primarySoft, border: `1px solid ${getThemeByKey(trip.themeKey).primaryBorder}` }"
               >
                 {{ trip.flag }}
               </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <h4 class="text-sm font-bold text-slate-900 truncate">{{ trip.destinationName }}</h4>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <h4 class="text-sm font-bold text-slate-900 truncate max-w-full">{{ trip.destinationName }}</h4>
                   <span
                     v-if="activeTripId === trip.id"
                     class="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-md text-white"
                     :style="{ backgroundColor: getThemeByKey(trip.themeKey).primary }"
                   >
                     使用中
+                  </span>
+                  <span
+                    v-if="getTripCountdown(trip)"
+                    class="shrink-0 inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-md border"
+                    :class="getTripCountdown(trip).badgeClass"
+                  >
+                    <i :class="getTripCountdown(trip).icon" class="text-[8px]"></i>
+                    <span>{{ getTripCountdown(trip).label }}</span>
                   </span>
                 </div>
                 <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -1125,24 +1161,136 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-1 shrink-0">
+            <!-- Trip Project Management Action Strip (Open / Rename / Duplicate / Archive / Delete) -->
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2" @click.stop>
               <button
-                @click.stop="switchActiveTrip(trip.id, true)"
-                class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition active:scale-95"
+                type="button"
+                @click="switchActiveTrip(trip.id, true)"
+                class="px-3 py-1.5 rounded-xl text-[11px] font-bold transition active:scale-95 flex items-center gap-1"
                 :style="{ backgroundColor: getThemeByKey(trip.themeKey).primarySoft, color: getThemeByKey(trip.themeKey).primary }"
               >
-                開啟
+                <i class="fa-solid fa-arrow-right-to-bracket text-[10px]"></i>
+                <span>開啟行程</span>
               </button>
-              <button
-                v-if="trips.length > 1"
-                @click.stop="confirmDeleteTrip(trip)"
-                class="w-7 h-7 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center transition"
-                title="刪除此旅程"
-              >
-                <i class="fa-solid fa-trash-can text-[11px]"></i>
-              </button>
+
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  @click="openTripEditModal(trip)"
+                  class="px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition active:scale-95 flex items-center gap-1"
+                  title="修改專案名稱、出發日或風格"
+                >
+                  <i class="fa-solid fa-pen text-[10px]"></i>
+                  <span>改名</span>
+                </button>
+                <button
+                  type="button"
+                  @click="openTripDuplicateModal(trip)"
+                  class="w-7 h-7 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition active:scale-90"
+                  title="複製為新旅程專案"
+                >
+                  <i class="fa-regular fa-clone text-[11px]"></i>
+                </button>
+                <button
+                  type="button"
+                  @click="toggleArchiveTrip(trip, true)"
+                  class="w-7 h-7 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 flex items-center justify-center transition active:scale-90"
+                  title="封存此旅程"
+                >
+                  <i class="fa-solid fa-box-archive text-[11px]"></i>
+                </button>
+                <button
+                  v-if="trips.length > 1"
+                  type="button"
+                  @click="confirmDeleteTrip(trip)"
+                  class="w-7 h-7 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center transition active:scale-90"
+                  title="刪除此旅程"
+                >
+                  <i class="fa-solid fa-trash-can text-[11px]"></i>
+                </button>
+              </div>
             </div>
           </div>
+        </div>
+
+        <!-- Collapsible Archived Trips Drawer -->
+        <div v-if="archivedTrips.length > 0" class="pt-1">
+          <button
+            type="button"
+            @click="showArchivedTrips = !showArchivedTrips"
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-white/80 hover:bg-white border border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-600 transition shadow-sm"
+          >
+            <span class="flex items-center gap-2">
+              <i class="fa-solid fa-box-archive text-slate-400"></i>
+              <span>已封存旅程 ({{ archivedTrips.length }})</span>
+            </span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200" :class="showArchivedTrips ? 'rotate-180' : ''"></i>
+          </button>
+
+          <transition name="sheet-fade">
+            <div v-if="showArchivedTrips" class="mt-2 space-y-2">
+              <div
+                v-for="trip in archivedTrips"
+                :key="'arch-' + trip.id"
+                @click="switchActiveTrip(trip.id)"
+                class="bg-white/75 rounded-2xl p-3 border border-slate-200/80 transition cursor-pointer space-y-2"
+                :style="activeTripId === trip.id ? { borderColor: getThemeByKey(trip.themeKey).primary } : {}"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-base shrink-0 opacity-85">{{ trip.flag }}</span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <h4 class="text-xs font-bold text-slate-700 truncate">{{ trip.destinationName }}</h4>
+                        <span class="shrink-0 text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-200/80 text-slate-500">已封存</span>
+                      </div>
+                      <div class="text-[10px] text-slate-400 mt-0.5">
+                        {{ getTripDateRange(trip) }} · {{ (trip.itinerary || []).length }} 站
+                        <template v-if="getTripTotalSpentLocal(trip) > 0"> · {{ trip.currencySymbol }}{{ formatAmount(getTripTotalSpentLocal(trip), trip.currencyCode) }}</template>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2" @click.stop>
+                  <button
+                    type="button"
+                    @click="switchActiveTrip(trip.id, true)"
+                    class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition active:scale-95"
+                  >
+                    檢視回顧
+                  </button>
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      @click="toggleArchiveTrip(trip, false)"
+                      class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold transition active:scale-95 flex items-center gap-1"
+                    >
+                      <i class="fa-solid fa-rotate-left text-[9px]"></i>
+                      <span>解除封存</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="openTripDuplicateModal(trip)"
+                      class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition"
+                      title="複製為新旅程"
+                    >
+                      <i class="fa-regular fa-clone text-[10px]"></i>
+                    </button>
+                    <button
+                      v-if="trips.length > 1"
+                      type="button"
+                      @click="confirmDeleteTrip(trip)"
+                      class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center transition"
+                      title="刪除"
+                    >
+                      <i class="fa-solid fa-trash-can text-[10px]"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </transition>
         </div>
       </section>
     </main>
@@ -1412,6 +1560,20 @@
                           <i :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-[10px]"></i>
                           {{ item.category }}
                         </span>
+                        <span
+                          v-if="item.bookingStatus === '需預約'"
+                          class="text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200/80 flex items-center gap-1"
+                        >
+                          <i class="fa-solid fa-bell text-[9px]"></i>
+                          <span>需預約</span>
+                        </span>
+                        <span
+                          v-else-if="item.bookingStatus === '已訂票'"
+                          class="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center gap-1"
+                        >
+                          <i class="fa-solid fa-ticket text-[9px]"></i>
+                          <span>已訂票</span>
+                        </span>
                       </div>
 
                       <div class="flex items-center gap-1" @click.stop>
@@ -1489,20 +1651,29 @@
                         </button>
                       </div>
 
-                      <div class="flex items-center gap-2 shrink-0">
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          @click="recordExpenseFromItinerary(item)"
+                          class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-bold transition active:scale-95 flex items-center gap-1"
+                          title="直接帶入此景點名稱與日期記一筆分帳"
+                        >
+                          <i class="fa-solid fa-wallet text-[10px] text-amber-600"></i>
+                          <span>記一筆</span>
+                        </button>
                         <button
                           v-if="hasCoordinatePair(item.lat, item.lng)"
                           @click="viewOnMap(item)"
                           class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition active:scale-95 flex items-center gap-1"
                         >
                           <i class="fa-regular fa-map" :style="{ color: activeTheme.primary }"></i>
-                          <span>{{ isDesktopSplit ? '地圖聚焦' : '地圖查看' }}</span>
+                          <span>{{ isDesktopSplit ? '聚焦' : '地圖' }}</span>
                         </button>
                         <a
                           :href="getGoogleMapsUrl(item)"
                           target="_blank"
                           rel="noopener noreferrer"
-                          class="btn-theme-primary px-3 py-1.5 rounded-xl text-[11px] font-semibold transition active:scale-95 flex items-center gap-1.5"
+                          class="btn-theme-primary px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition active:scale-95 flex items-center gap-1"
                         >
                           <i class="fa-solid fa-location-arrow text-[10px]"></i>
                           <span>導航</span>
@@ -1832,7 +2003,7 @@
                   </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2.5 mb-3.5">
+                <div class="grid grid-cols-2 gap-2.5 mb-3">
                   <div class="bg-white/12 backdrop-blur-sm rounded-xl p-3">
                     <div class="text-[11px] opacity-80">旅途總花費</div>
                     <div class="text-lg font-bold mt-0.5">{{ activeTrip.currencySymbol }} {{ formatAmount(totalSpentLocal, activeTrip.currencyCode) }}</div>
@@ -1849,6 +2020,93 @@
                   </div>
                 </div>
 
+                <!-- Travel Budget Progress Bar (Optional, Inline Editable) -->
+                <div class="bg-white/12 backdrop-blur-sm rounded-xl p-3 mb-3.5">
+                  <div v-if="!budgetEditOpen && !budgetSummary" class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] opacity-85 flex items-center gap-1.5">
+                      <i class="fa-solid fa-piggy-bank text-xs" :style="{ color: activeTheme.accentLight }"></i>
+                      <span>尚未設定本趟總預算</span>
+                    </span>
+                    <button
+                      type="button"
+                      @click="openBudgetEdit"
+                      class="px-2.5 py-1 rounded-lg bg-white/18 hover:bg-white/28 text-white text-[10px] font-bold transition active:scale-95"
+                    >
+                      + 設定預算
+                    </button>
+                  </div>
+
+                  <div v-else-if="!budgetEditOpen && budgetSummary" class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                      <div class="flex items-center gap-1.5 font-bold">
+                        <i class="fa-solid fa-piggy-bank text-xs" :style="{ color: activeTheme.accentLight }"></i>
+                        <span>預算 {{ budgetSummary.budgetDisplay }}</span>
+                        <span
+                          class="px-1.5 py-0.2 rounded text-[10px]"
+                          :class="budgetSummary.isOver ? 'bg-rose-500 text-white' : (budgetSummary.isWarning ? 'bg-amber-400 text-slate-900' : 'bg-white/20 text-white')"
+                        >
+                          {{ budgetSummary.percent }}%
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        @click="openBudgetEdit"
+                        class="text-[10px] opacity-85 hover:opacity-100 underline font-semibold shrink-0"
+                      >
+                        調整
+                      </button>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-black/20 overflow-hidden">
+                      <div
+                        class="h-full rounded-full transition-all duration-300"
+                        :class="budgetSummary.isOver ? 'bg-rose-400' : (budgetSummary.isWarning ? 'bg-amber-300' : 'bg-emerald-300')"
+                        :style="{ width: Math.min(100, budgetSummary.percent) + '%' }"
+                      ></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] opacity-90">
+                      <span v-if="!budgetSummary.isOver">
+                        剩餘 {{ activeTrip.currencySymbol }} {{ formatAmount(budgetSummary.remainingLocal, activeTrip.currencyCode) }}
+                        <template v-if="activeTrip.currencyCode !== 'TWD'"> (≈ NT$ {{ formatAmount(budgetSummary.remainingLocal * activeTrip.exchangeRate, 'TWD') }})</template>
+                      </span>
+                      <span v-else class="text-rose-200 font-bold">
+                        已超支 {{ activeTrip.currencySymbol }} {{ formatAmount(Math.abs(budgetSummary.remainingLocal), activeTrip.currencyCode) }}
+                        <template v-if="activeTrip.currencyCode !== 'TWD'"> (≈ NT$ {{ formatAmount(Math.abs(budgetSummary.remainingLocal) * activeTrip.exchangeRate, 'TWD') }})</template>
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Inline Budget Edit Form -->
+                  <form v-else @submit.prevent="saveBudgetSetting" class="space-y-2">
+                    <div class="flex items-center justify-between text-[11px] font-bold">
+                      <span>設定本趟旅費總預算</span>
+                      <button type="button" @click="budgetEditOpen = false" class="text-[10px] opacity-80 hover:opacity-100">取消</button>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <select
+                        v-model="budgetForm.currency"
+                        class="h-[36px] rounded-lg bg-white text-slate-800 px-2 text-xs font-bold focus:outline-none shrink-0"
+                      >
+                        <option value="TWD">NT$ TWD</option>
+                        <option v-if="activeTrip.currencyCode !== 'TWD'" :value="activeTrip.currencyCode">{{ activeTrip.currencySymbol }} {{ activeTrip.currencyCode }}</option>
+                      </select>
+                      <input
+                        v-model.number="budgetForm.amount"
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="輸入總預算 (0 為清除)"
+                        class="flex-1 h-[36px] rounded-lg bg-white text-slate-900 px-2.5 text-xs font-bold focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        class="h-[36px] px-3 rounded-lg bg-slate-900 text-white text-xs font-bold shrink-0 active:scale-95 transition"
+                      >
+                        儲存
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
                 <div class="bg-white rounded-xl p-3 text-slate-800 space-y-2.5">
                   <div v-if="settlements.length === 0" class="flex items-center justify-center gap-2 py-2 text-emerald-600 font-semibold text-xs">
                     <i class="fa-solid fa-circle-check text-base"></i>
@@ -1863,18 +2121,29 @@
                     <div
                       v-for="(s, idx) in settlements"
                       :key="idx"
-                      class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2.5 border border-slate-100"
+                      class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2.5 border border-slate-100"
                     >
-                      <div class="flex items-center gap-2 text-xs font-bold">
+                      <div class="flex items-center gap-1.5 text-xs font-bold min-w-0 flex-wrap">
                         <span class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600">{{ s.from }}</span>
                         <i class="fa-solid fa-arrow-right text-slate-300 text-[10px]"></i>
                         <span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700">{{ s.to }}</span>
                       </div>
-                      <div class="text-right">
-                        <div class="text-xs font-bold text-slate-900">{{ activeTrip.currencySymbol }} {{ formatAmount(s.amountLocal, activeTrip.currencyCode) }}</div>
-                        <div v-if="activeTrip.currencyCode !== 'TWD'" class="text-[10px] font-semibold text-amber-600">
-                          NT$ {{ formatAmount(s.amountLocal * activeTrip.exchangeRate, 'TWD') }}
+                      <div class="flex items-center gap-2 shrink-0">
+                        <div class="text-right">
+                          <div class="text-xs font-bold text-slate-900">{{ activeTrip.currencySymbol }} {{ formatAmount(s.amountLocal, activeTrip.currencyCode) }}</div>
+                          <div v-if="activeTrip.currencyCode !== 'TWD'" class="text-[10px] font-semibold text-amber-600">
+                            NT$ {{ formatAmount(s.amountLocal * activeTrip.exchangeRate, 'TWD') }}
+                          </div>
                         </div>
+                        <button
+                          type="button"
+                          @click="confirmMarkSettlementPaid(s)"
+                          class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-sm transition active:scale-95 flex items-center gap-1"
+                          title="標記這筆轉帳已還款並讓帳目歸零"
+                        >
+                          <i class="fa-solid fa-check text-[9px]"></i>
+                          <span>已還款</span>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -2043,10 +2312,19 @@
                 v-for="exp in filteredExpenses"
                 :key="exp.id"
                 class="card-theme rounded-2xl p-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)] border flex items-center justify-between gap-3"
+                :class="exp.isSettlement ? 'bg-emerald-50/45 border-emerald-200/80' : ''"
               >
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5 flex-wrap mb-1">
                     <span
+                      v-if="exp.isSettlement"
+                      class="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-emerald-100/90 text-emerald-800 border-emerald-200 flex items-center gap-1"
+                    >
+                      <i class="fa-solid fa-handshake text-[9px]"></i>
+                      <span>還款結清</span>
+                    </span>
+                    <span
+                      v-else
                       :class="expenseCategoryConfig[exp.category || '其他']?.badge || 'bg-slate-100 text-slate-600 border-slate-200'"
                       class="text-[10px] font-semibold px-2 py-0.5 rounded-md border flex items-center gap-1"
                     >
@@ -2058,7 +2336,7 @@
                       <span>{{ formatShortDate(exp.date) }}</span>
                     </span>
                     <span
-                      v-if="exp.splitType === 'custom'"
+                      v-if="!exp.isSettlement && exp.splitType === 'custom'"
                       class="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-violet-50 text-violet-700 border-violet-200/80"
                     >
                       自訂分攤
@@ -2067,14 +2345,19 @@
 
                   <h4 class="text-sm font-bold text-slate-800 truncate">{{ exp.title }}</h4>
                   <div class="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span><strong class="text-theme-primary">{{ exp.payer }}</strong> 先付</span>
-                    <span class="text-slate-300">|</span>
-                    <span class="truncate">{{ formatExpenseSplitSummary(exp) }}</span>
+                    <template v-if="exp.isSettlement">
+                      <span class="text-emerald-700 font-semibold">{{ exp.payer }} 已還款給 {{ (exp.splitAmong || []).join('、') }}（不計入旅途總花費）</span>
+                    </template>
+                    <template v-else>
+                      <span><strong class="text-theme-primary">{{ exp.payer }}</strong> 先付</span>
+                      <span class="text-slate-300">|</span>
+                      <span class="truncate">{{ formatExpenseSplitSummary(exp) }}</span>
+                    </template>
                   </div>
                 </div>
 
                 <div class="text-right shrink-0">
-                  <div class="text-sm font-bold text-slate-900">
+                  <div class="text-sm font-bold" :class="exp.isSettlement ? 'text-emerald-700' : 'text-slate-900'">
                     {{ exp.currency === 'TWD' ? 'NT$' : activeTrip.currencySymbol }} {{ formatAmount(exp.amount, exp.currency || activeTrip.currencyCode) }}
                   </div>
                   <div v-if="activeTrip.currencyCode !== 'TWD'" class="text-[10px] text-slate-400 font-medium">
@@ -2083,10 +2366,10 @@
                       : '≈ NT$ ' + formatAmount(exp.amount * activeTrip.exchangeRate, 'TWD') }}
                   </div>
                   <div class="flex items-center justify-end gap-1 mt-1">
-                    <button @click="openExpenseModal(exp)" class="text-[11px] text-slate-400 hover:text-slate-800 px-1.5 py-0.5 rounded">
+                    <button v-if="!exp.isSettlement" @click="openExpenseModal(exp)" class="text-[11px] text-slate-400 hover:text-slate-800 px-1.5 py-0.5 rounded" title="編輯">
                       <i class="fa-solid fa-pen"></i>
                     </button>
-                    <button @click="deleteExpense(exp.id)" class="text-[11px] text-slate-400 hover:text-rose-500 px-1.5 py-0.5 rounded">
+                    <button @click="deleteExpense(exp.id)" class="text-[11px] text-slate-400 hover:text-rose-500 px-1.5 py-0.5 rounded" :title="exp.isSettlement ? '撤銷這筆還款紀錄' : '刪除'">
                       <i class="fa-solid fa-trash"></i>
                     </button>
                   </div>
@@ -2197,17 +2480,36 @@
             class="modal-sheet-scroll w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-7 sm:pb-6 shadow-2xl max-h-[90%] overflow-y-auto no-scrollbar"
           >
             <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
-            <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center justify-between mb-3.5">
               <div class="flex items-center gap-2">
                 <span class="text-xl">{{ activeTrip.flag }}</span>
                 <div>
-                  <h3 class="text-base font-bold text-slate-900">{{ activeTrip.langName }}即時翻譯機</h3>
-                  <p class="text-[11px] text-slate-400">輸入中文立即翻成 {{ activeTrip.langName }}，支援語音朗讀</p>
+                  <h3 class="text-base font-bold text-slate-900">{{ activeTrip.langName }}雙向翻譯機</h3>
+                  <p class="text-[11px] text-slate-400">支援中翻外與外翻中一鍵對調、語音朗讀與大字卡</p>
                 </div>
               </div>
               <button @click="translatorModal.open = false" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-sm"></i>
               </button>
+            </div>
+
+            <!-- Bidirectional Language Swap Bar -->
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-slate-100/90 p-1.5 rounded-2xl mb-3">
+              <div class="bg-white rounded-xl py-1.5 px-2.5 text-center text-xs font-bold text-slate-800 shadow-sm truncate">
+                {{ translatorReversed ? activeTrip.langName : '🇹🇼 繁體中文' }}
+              </div>
+              <button
+                type="button"
+                @click="swapTranslatorDirection"
+                class="w-9 h-9 rounded-xl text-white flex items-center justify-center shadow-sm active:scale-90 transition"
+                :style="{ backgroundColor: activeTheme.primary }"
+                title="對調翻譯方向"
+              >
+                <i class="fa-solid fa-right-left text-xs"></i>
+              </button>
+              <div class="bg-white rounded-xl py-1.5 px-2.5 text-center text-xs font-bold text-slate-800 shadow-sm truncate">
+                {{ translatorReversed ? '🇹🇼 繁體中文' : activeTrip.langName }}
+              </div>
             </div>
 
             <!-- Live Translator Input Box -->
@@ -2216,7 +2518,9 @@
                 <textarea
                   v-model="translatorInput"
                   rows="2"
-                  placeholder="輸入想翻譯的中文，例如：請問這班車有到市中心嗎？"
+                  :placeholder="translatorReversed
+                    ? `貼上或輸入 ${activeTrip.langName}（如菜單、店員回覆），立即翻回繁體中文`
+                    : '輸入想翻譯的中文，例如：請問這班車有到市中心嗎？'"
                   class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white resize-none"
                 ></textarea>
               </div>
@@ -2227,7 +2531,7 @@
               >
                 <i v-if="isTranslating" class="fa-solid fa-spinner fa-spin"></i>
                 <i v-else class="fa-solid fa-language"></i>
-                <span>{{ isTranslating ? '翻譯中...' : `翻譯成 ${activeTrip.langName}` }}</span>
+                <span>{{ isTranslating ? '翻譯中...' : (translatorReversed ? '翻譯回 繁體中文' : `翻譯成 ${activeTrip.langName}`) }}</span>
               </button>
 
               <!-- Translation Output Card -->
@@ -2237,19 +2541,19 @@
                 :style="{ backgroundColor: activeTheme.primarySoft, borderColor: activeTheme.primaryBorder }"
               >
                 <div class="text-[10px] font-bold uppercase tracking-wider mb-1" :style="{ color: activeTheme.primary }">
-                  {{ activeTrip.langName }} 翻譯結果
+                  {{ translatorReversed ? '繁體中文 翻譯結果' : `${activeTrip.langName} 翻譯結果` }}
                 </div>
                 <div class="text-lg font-bold text-slate-900 leading-snug select-text">{{ translatorOutput }}</div>
                 <div class="mt-3 flex items-center flex-wrap gap-2">
                   <button
-                    @click="openBigCard({ title: translatorOutput, subtitle: translatorInput, badge: `給對方看 · ${activeTrip.langShort}翻譯大字卡`, speechLang: activeTrip.speechLang })"
+                    @click="openBigCard({ title: translatorOutput, subtitle: translatorInput, badge: translatorReversed ? '大字卡 · 中文翻譯結果' : `給對方看 · ${activeTrip.langShort}翻譯大字卡`, speechLang: translatorReversed ? 'zh-TW' : activeTrip.speechLang })"
                     class="btn-theme-primary px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95 transition"
                   >
                     <i class="fa-solid fa-display"></i>
-                    <span>大字卡給對方看</span>
+                    <span>大字卡放大</span>
                   </button>
                   <button
-                    @click="speakPhrase(translatorOutput, activeTrip.speechLang)"
+                    @click="speakPhrase(translatorOutput, translatorReversed ? 'zh-TW' : activeTrip.speechLang)"
                     class="px-3 py-1.5 rounded-xl bg-white text-slate-700 text-xs font-bold shadow-sm border border-slate-200/70 flex items-center gap-1.5 active:scale-95 transition"
                   >
                     <i class="fa-solid fa-volume-high text-theme-primary"></i>
@@ -2390,6 +2694,45 @@
                   </div>
                 </div>
                 <input v-model="itineraryForm.time" type="time" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none" />
+              </div>
+
+              <!-- Booking Status Selector (無 / 需預約 / 已訂票) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">預約 / 訂票狀態（選填）</label>
+                <div class="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    @click="itineraryForm.bookingStatus = '無'"
+                    :class="!itineraryForm.bookingStatus || itineraryForm.bookingStatus === '無'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                    class="py-2 rounded-xl border text-xs font-bold transition active:scale-95"
+                  >
+                    無需預約
+                  </button>
+                  <button
+                    type="button"
+                    @click="itineraryForm.bookingStatus = '需預約'"
+                    :class="itineraryForm.bookingStatus === '需預約'
+                      ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                      : 'bg-rose-50/70 text-rose-600 border-rose-200/80 hover:bg-rose-100/70'"
+                    class="py-2 rounded-xl border text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1"
+                  >
+                    <i class="fa-solid fa-bell text-[10px]"></i>
+                    <span>需預約</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="itineraryForm.bookingStatus = '已訂票'"
+                    :class="itineraryForm.bookingStatus === '已訂票'
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                      : 'bg-emerald-50/70 text-emerald-700 border-emerald-200/80 hover:bg-emerald-100/70'"
+                    class="py-2 rounded-xl border text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1"
+                  >
+                    <i class="fa-solid fa-ticket text-[10px]"></i>
+                    <span>已訂票</span>
+                  </button>
+                </div>
               </div>
 
               <!-- Place Name + Instant Dual-Engine Candidate Search -->
@@ -4077,6 +4420,8 @@
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5 flex-wrap">
                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/80">{{ idx + 1 }}. {{ it.category }}</span>
+                        <span v-if="it.bookingStatus === '需預約'" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200">需預約</span>
+                        <span v-else-if="it.bookingStatus === '已訂票'" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">已訂票</span>
                         <span class="text-xs font-bold text-slate-900">{{ it.title }}</span>
                       </div>
                       <p v-if="it.note" class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{{ it.note }}</p>
@@ -4188,6 +4533,170 @@
         </div>
       </div>
     </div>
+
+    <!-- ========================================== -->
+    <!-- BOTTOM SHEET: EDIT TRIP PROJECT (改名・日期・風格・封存) -->
+    <!-- ========================================== -->
+    <transition name="sheet-fade">
+      <div
+        v-if="tripEditModal.open"
+        @pointerdown="onBackdropPointerDown($event, 'tripEdit')"
+        @click="onBackdropClick($event, 'tripEdit')"
+        class="fixed sm:absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center sm:p-6"
+      >
+        <transition name="sheet-slide" appear>
+          <div
+            @pointerdown.stop
+            @touchstart.stop
+            @click.stop
+            class="modal-sheet-scroll w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-7 sm:pb-6 shadow-2xl max-h-[90%] overflow-y-auto no-scrollbar"
+          >
+            <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-sliders text-theme-primary"></i>
+                <span>編輯旅程專案</span>
+              </h3>
+              <button @click="tripEditModal.open = false" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <form @submit.prevent="saveTripEdit" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">專案名稱</label>
+                <input
+                  v-model="tripEditForm.destinationName"
+                  type="text"
+                  required
+                  placeholder="例如：2026 曼谷跨年、京都賞楓慢旅"
+                  class="w-full h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 text-sm font-bold text-slate-900 focus:outline-none focus:bg-white"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="min-w-0">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">出發日期（自動重算每日日期）</label>
+                  <input
+                    v-model="tripEditForm.startDate"
+                    type="date"
+                    required
+                    class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 font-semibold text-slate-800 focus:outline-none focus:bg-white"
+                  />
+                </div>
+                <div class="min-w-0">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">專屬 UI 主題風格</label>
+                  <select
+                    v-model="tripEditForm.themeKey"
+                    class="ios-select w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[13px] font-semibold text-slate-800 focus:outline-none"
+                  >
+                    <option v-for="(th, key) in themeChoices" :key="'th-' + key" :value="key">{{ th.name }}</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Archive Toggle Card -->
+              <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-bold text-slate-800">封存狀態</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">
+                    {{ tripEditForm.archived ? '目前收納在「已封存旅程」，隨時可還原回主列表' : '封存後會收納進折疊區，保留全部行程與分帳紀錄' }}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  @click="tripEditForm.archived = !tripEditForm.archived"
+                  class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95"
+                  :class="tripEditForm.archived
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'"
+                >
+                  {{ tripEditForm.archived ? '解除封存' : '封存專案' }}
+                </button>
+              </div>
+
+              <button type="submit" class="btn-theme-primary w-full py-3 rounded-xl font-bold text-sm active:scale-[0.98] transition">
+                儲存專案設定
+              </button>
+            </form>
+          </div>
+        </transition>
+      </div>
+    </transition>
+
+    <!-- ========================================== -->
+    <!-- BOTTOM SHEET: DUPLICATE TRIP (複製為新專案) -->
+    <!-- ========================================== -->
+    <transition name="sheet-fade">
+      <div
+        v-if="tripDuplicateModal.open"
+        @pointerdown="onBackdropPointerDown($event, 'tripDuplicate')"
+        @click="onBackdropClick($event, 'tripDuplicate')"
+        class="fixed sm:absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center sm:p-6"
+      >
+        <transition name="sheet-slide" appear>
+          <div
+            @pointerdown.stop
+            @touchstart.stop
+            @click.stop
+            class="modal-sheet-scroll w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-7 sm:pb-6 shadow-2xl max-h-[90%] overflow-y-auto no-scrollbar"
+          >
+            <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-regular fa-clone text-theme-primary"></i>
+                <span>複製旅程為新專案</span>
+              </h3>
+              <button @click="tripDuplicateModal.open = false" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <form @submit.prevent="executeDuplicateTrip" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">新專案名稱</label>
+                <input
+                  v-model="tripDuplicateForm.destinationName"
+                  type="text"
+                  required
+                  placeholder="輸入新專案名稱"
+                  class="w-full h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 text-sm font-bold text-slate-900 focus:outline-none focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">新出發日期</label>
+                <input
+                  v-model="tripDuplicateForm.startDate"
+                  type="date"
+                  required
+                  class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 font-semibold text-slate-800 focus:outline-none focus:bg-white"
+                />
+              </div>
+
+              <div class="rounded-2xl bg-[#FAF9F6] border border-slate-200/80 p-3 space-y-2.5">
+                <label class="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input v-model="tripDuplicateForm.clearExpenses" type="checkbox" class="w-4 h-4 rounded accent-slate-900" />
+                  <span>清空消費與分帳紀錄（沿用旅伴名單）</span>
+                </label>
+                <label class="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input v-model="tripDuplicateForm.resetChecklists" type="checkbox" class="w-4 h-4 rounded accent-slate-900" />
+                  <span>重置打包與必買清單的勾選狀態</span>
+                </label>
+                <label class="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input v-model="tripDuplicateForm.clearBookings" type="checkbox" class="w-4 h-4 rounded accent-slate-900" />
+                  <span>清空舊航班與訂房編號（保留景點行程與座標）</span>
+                </label>
+              </div>
+
+              <button type="submit" class="btn-theme-primary w-full py-3 rounded-xl font-bold text-sm active:scale-[0.98] transition">
+                建立獨立複製專案
+              </button>
+            </form>
+          </div>
+        </transition>
+      </div>
+    </transition>
 
     <!-- ========================================== -->
     <!-- CUSTOM CONFIRMATION MODAL (No alert/confirm)-->
@@ -5676,6 +6185,9 @@
               hotels: [],
               packingList: [],
               shoppingList: [],
+              archived: false,
+              budgetAmount: null,
+              budgetCurrency: 'TWD',
               updatedAt: Date.now()
             };
 
@@ -5732,7 +6244,8 @@
         const deleteTrip = async (tripId) => {
           trips.value = trips.value.filter(t => t.id !== tripId);
           if (activeTripId.value === tripId) {
-            activeTripId.value = trips.value[0]?.id || '';
+            const nextUnarchived = trips.value.find(t => !t.archived);
+            activeTripId.value = nextUnarchived?.id || trips.value[0]?.id || '';
           }
           if (currentUser.value && db) {
             try {
@@ -5742,6 +6255,174 @@
             }
           }
           showToast('已刪除該旅程', 'fa-solid fa-trash');
+        };
+
+        // ==========================================
+        // PROJECT LIFECYCLE (改名・封存・複製・出發倒數)
+        // ==========================================
+        const themeChoices = COUNTRY_THEMES;
+        const showArchivedTrips = ref(false);
+        const activeTrips = computed(() => trips.value.filter(t => !t.archived));
+        const archivedTrips = computed(() => trips.value.filter(t => Boolean(t.archived)));
+
+        const getTripCountdown = (trip) => {
+          if (!trip?.startDate) return null;
+          const days = Array.isArray(trip.days) && trip.days.length
+            ? [...trip.days].sort((a, b) => a - b)
+            : [1];
+          const today = addDaysToIso(getTodayIsoDate(), 0);
+          const start = addDaysToIso(trip.startDate, days[0] - 1);
+          const end = addDaysToIso(trip.startDate, days[days.length - 1] - 1);
+          const diffStart = Math.round((start - today) / 86400000);
+          const diffEnd = Math.round((end - today) / 86400000);
+
+          if (diffStart > 1) {
+            return { state: 'upcoming', label: `還有 ${diffStart} 天出發`, badgeClass: 'bg-sky-50 text-sky-700 border-sky-200/80', icon: 'fa-solid fa-hourglass-half' };
+          }
+          if (diffStart === 1) {
+            return { state: 'tomorrow', label: '明天出發！', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80', icon: 'fa-solid fa-plane-departure' };
+          }
+          if (diffStart <= 0 && diffEnd >= 0) {
+            const currentDayNum = Math.abs(diffStart) + 1;
+            return { state: 'ongoing', label: `旅途中 Day ${currentDayNum}`, badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80', icon: 'fa-solid fa-compass' };
+          }
+          return { state: 'ended', label: '已結束', badgeClass: 'bg-slate-100 text-slate-500 border-slate-200/80', icon: 'fa-solid fa-flag-checkered' };
+        };
+
+        const tripEditModal = ref({ open: false, tripId: null });
+        const tripEditForm = ref({ destinationName: '', startDate: getTodayIsoDate(), themeKey: 'slow_default', archived: false });
+
+        const openTripEditModal = (trip) => {
+          if (!trip) return;
+          tripEditModal.value = { open: true, tripId: trip.id };
+          tripEditForm.value = {
+            destinationName: trip.destinationName || '',
+            startDate: trip.startDate || getTodayIsoDate(),
+            themeKey: COUNTRY_THEMES[trip.themeKey] ? trip.themeKey : 'slow_default',
+            archived: Boolean(trip.archived)
+          };
+        };
+
+        const saveTripEdit = async () => {
+          const target = trips.value.find(t => t.id === tripEditModal.value.tripId);
+          if (!target) return;
+          const cleanName = (tripEditForm.value.destinationName || '').trim();
+          if (!cleanName) {
+            showToast('請輸入專案名稱', 'fa-solid fa-circle-exclamation');
+            return;
+          }
+          const wasArchived = Boolean(target.archived);
+          target.destinationName = cleanName;
+          target.themeKey = COUNTRY_THEMES[tripEditForm.value.themeKey] ? tripEditForm.value.themeKey : target.themeKey;
+          target.archived = Boolean(tripEditForm.value.archived);
+
+          if (tripEditForm.value.startDate && /^\d{4}-\d{2}-\d{2}$/.test(tripEditForm.value.startDate)) {
+            target.startDate = tripEditForm.value.startDate;
+            const maxDay = Array.isArray(target.days) && target.days.length ? Math.max(...target.days) : 1;
+            const endObj = addDaysToIso(target.startDate, maxDay - 1);
+            target.endDate = `${endObj.getFullYear()}-${String(endObj.getMonth() + 1).padStart(2, '0')}-${String(endObj.getDate()).padStart(2, '0')}`;
+          }
+
+          if (!wasArchived && target.archived && activeTripId.value === target.id) {
+            const nextOpen = trips.value.find(t => !t.archived && t.id !== target.id);
+            if (nextOpen) activeTripId.value = nextOpen.id;
+            showArchivedTrips.value = true;
+          }
+
+          tripEditModal.value.open = false;
+          await persistTripToCloud(target);
+          showToast(`已更新專案「${target.destinationName}」`);
+        };
+
+        const toggleArchiveTrip = async (trip, archivedState) => {
+          if (!trip) return;
+          trip.archived = Boolean(archivedState);
+          if (trip.archived) {
+            if (activeTripId.value === trip.id) {
+              const nextOpen = trips.value.find(t => !t.archived && t.id !== trip.id);
+              if (nextOpen) activeTripId.value = nextOpen.id;
+            }
+            showArchivedTrips.value = true;
+            showToast(`已封存「${trip.destinationName}」至折疊區`, 'fa-solid fa-box-archive');
+          } else {
+            activeTripId.value = trip.id;
+            showToast(`已解除封存「${trip.destinationName}」`);
+          }
+          await persistTripToCloud(trip);
+        };
+
+        const tripDuplicateModal = ref({ open: false, sourceTripId: null });
+        const tripDuplicateForm = ref({
+          destinationName: '',
+          startDate: getTodayIsoDate(),
+          clearExpenses: true,
+          resetChecklists: true,
+          clearBookings: false
+        });
+
+        const openTripDuplicateModal = (trip) => {
+          if (!trip) return;
+          tripDuplicateModal.value = { open: true, sourceTripId: trip.id };
+          tripDuplicateForm.value = {
+            destinationName: `${trip.destinationName} (副本)`,
+            startDate: getTodayIsoDate(),
+            clearExpenses: true,
+            resetChecklists: true,
+            clearBookings: false
+          };
+        };
+
+        const executeDuplicateTrip = async () => {
+          const src = trips.value.find(t => t.id === tripDuplicateModal.value.sourceTripId);
+          if (!src) return;
+          const cleanName = (tripDuplicateForm.value.destinationName || '').trim();
+          if (!cleanName) {
+            showToast('請輸入新專案名稱', 'fa-solid fa-circle-exclamation');
+            return;
+          }
+          const cloned = JSON.parse(JSON.stringify(src));
+          const stamp = Date.now();
+          const rand = Math.random().toString(36).slice(2, 6);
+
+          cloned.id = `trip-copy-${stamp}-${rand}`;
+          cloned.destinationName = cleanName;
+          cloned.archived = false;
+          cloned.startDate = tripDuplicateForm.value.startDate || getTodayIsoDate();
+          const maxDay = Array.isArray(cloned.days) && cloned.days.length ? Math.max(...cloned.days) : 1;
+          const endObj = addDaysToIso(cloned.startDate, maxDay - 1);
+          cloned.endDate = `${endObj.getFullYear()}-${String(endObj.getMonth() + 1).padStart(2, '0')}-${String(endObj.getDate()).padStart(2, '0')}`;
+          cloned.updatedAt = stamp;
+
+          cloned.itinerary = (cloned.itinerary || []).map((it, idx) => ({ ...it, id: `it-cp-${stamp}-${idx}` }));
+          cloned.expenses = tripDuplicateForm.value.clearExpenses
+            ? []
+            : (cloned.expenses || []).map((ex, idx) => ({ ...ex, id: `exp-cp-${stamp}-${idx}` }));
+          cloned.flights = tripDuplicateForm.value.clearBookings
+            ? []
+            : (cloned.flights || []).map((fl, idx) => ({ ...fl, id: `fl-cp-${stamp}-${idx}` }));
+          cloned.hotels = tripDuplicateForm.value.clearBookings
+            ? []
+            : (cloned.hotels || []).map((ht, idx) => ({ ...ht, id: `ht-cp-${stamp}-${idx}` }));
+          cloned.packingList = (cloned.packingList || []).map((pk, idx) => ({
+            ...pk,
+            id: `pk-cp-${stamp}-${idx}`,
+            checked: tripDuplicateForm.value.resetChecklists ? false : Boolean(pk.checked)
+          }));
+          cloned.shoppingList = (cloned.shoppingList || []).map((sh, idx) => ({
+            ...sh,
+            id: `sh-cp-${stamp}-${idx}`,
+            bought: tripDuplicateForm.value.resetChecklists ? false : Boolean(sh.bought),
+            syncedToExpense: tripDuplicateForm.value.clearExpenses ? false : Boolean(sh.syncedToExpense)
+          }));
+
+          trips.value.unshift(cloned);
+          activeTripId.value = cloned.id;
+          selectedDay.value = cloned.days?.[0] || 1;
+          expenseFilterCategory.value = '全部';
+          tripDuplicateModal.value.open = false;
+
+          await persistTripToCloud(cloned);
+          showToast(`已複製建立「${cloned.destinationName}」！`, 'fa-regular fa-clone');
         };
 
         const refreshActiveTripExchangeRate = async () => {
@@ -5759,22 +6440,37 @@
         const translatorModal = ref({ open: false });
         const translatorInput = ref('');
         const translatorOutput = ref('');
+        const translatorReversed = ref(false);
         const isTranslating = ref(false);
 
         const openTranslatorModal = () => {
           translatorModal.value.open = true;
         };
 
+        const swapTranslatorDirection = () => {
+          translatorReversed.value = !translatorReversed.value;
+          const prevOut = (translatorOutput.value || '').trim();
+          if (prevOut && !prevOut.includes('翻譯服務暫時忙碌') && !prevOut.includes('網路連線不穩')) {
+            const prevIn = translatorInput.value;
+            translatorInput.value = prevOut;
+            translatorOutput.value = prevIn;
+          } else {
+            translatorOutput.value = '';
+          }
+        };
+
         const translateNow = async () => {
           if (!translatorInput.value.trim() || !activeTrip.value) return;
-          const targetLang = activeTrip.value.langCode || 'en';
-          if (targetLang === 'zh-TW') {
+          const localLang = activeTrip.value.langCode || 'en';
+          if (localLang === 'zh-TW') {
             translatorOutput.value = translatorInput.value;
             return;
           }
+          const sourceLang = translatorReversed.value ? localLang : 'zh-TW';
+          const targetLang = translatorReversed.value ? 'zh-TW' : localLang;
           isTranslating.value = true;
           try {
-            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(translatorInput.value)}&langpair=zh-TW|${targetLang}`;
+            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(translatorInput.value)}&langpair=${sourceLang}|${targetLang}`;
             const res = await fetch(url);
             if (!res.ok) throw new Error('Translation API failed');
             const data = await res.json();
@@ -6192,7 +6888,7 @@
         });
 
         const itineraryModal = ref({ open: false, isEdit: false, editId: null, originalDay: 1 });
-        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', title: '', note: '', lat: null, lng: null });
+        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', bookingStatus: '無', title: '', note: '', lat: null, lng: null });
         const isGeocoding = ref(false);
 
         // Precision Location Picker & Dual-Engine Search State
@@ -6261,6 +6957,8 @@
             toolboxModal.value.open = false;
             return;
           }
+          if (modalKey === 'tripEdit') { tripEditModal.value.open = false; return; }
+          if (modalKey === 'tripDuplicate') { tripDuplicateModal.value.open = false; return; }
           if (modalKey === 'print') { printModal.value.open = false; return; }
           if (modalKey === 'translator') translatorModal.value.open = false;
           if (modalKey === 'sync') syncModal.value.open = false;
@@ -6398,7 +7096,7 @@
 
           if (item) {
             itineraryModal.value = { open: true, isEdit: true, editId: item.id, originalDay: item.day };
-            itineraryForm.value = { ...item };
+            itineraryForm.value = { bookingStatus: '無', ...item };
             coordVerifiedLabel.value = hasCoordinatePair(item.lat, item.lng) ? '已儲存座標' : '';
           } else {
             const targetDay = presetDay ?? selectedDay.value;
@@ -6407,6 +7105,7 @@
               day: targetDay,
               time: '10:00',
               category: '景點',
+              bookingStatus: '無',
               title: '',
               note: '',
               lat: null,
@@ -6853,6 +7552,18 @@
           if (selectedMapItemId.value === id) selectedMapItemId.value = null;
           await persistActiveTrip();
           showToast('已刪除行程', 'fa-solid fa-trash');
+        };
+
+        const recordExpenseFromItinerary = (item) => {
+          if (!activeTrip.value || !item) return;
+          const catMap = { '美食': '餐飲', '景點': '門票', '購物': '購物', '交通': '交通', '住宿': '住宿' };
+          openExpenseModal(null, {
+            title: item.title,
+            category: catMap[item.category] || '其他',
+            date: getDayIsoDate(item.day),
+            amount: null,
+            currency: activeTrip.value.currencyCode
+          });
         };
 
         const getGoogleMapsUrl = (item) => {
@@ -7429,7 +8140,7 @@
 
         const getTripTotalSpentLocal = (tripObj) => {
           if (!tripObj || !Array.isArray(tripObj.expenses)) return 0;
-          return tripObj.expenses.reduce((sum, e) => sum + toLocalAmount(e, tripObj), 0);
+          return tripObj.expenses.reduce((sum, e) => e?.isSettlement ? sum : sum + toLocalAmount(e, tripObj), 0);
         };
 
         const getExpenseSharesLocal = (exp) => {
@@ -7478,7 +8189,7 @@
         });
 
         const totalSpentLocal = computed(() => {
-          return (activeTrip.value?.expenses || []).reduce((sum, e) => sum + toLocalAmount(e), 0);
+          return (activeTrip.value?.expenses || []).reduce((sum, e) => e?.isSettlement ? sum : sum + toLocalAmount(e), 0);
         });
 
         const averagePerPersonLocal = computed(() => {
@@ -7486,11 +8197,64 @@
           return len ? totalSpentLocal.value / len : 0;
         });
 
+        // Travel Budget Progress Bar State & Computed
+        const budgetEditOpen = ref(false);
+        const budgetForm = ref({ amount: null, currency: 'TWD' });
+
+        const budgetSummary = computed(() => {
+          const trip = activeTrip.value;
+          if (!trip) return null;
+          const rawAmt = Number(trip.budgetAmount);
+          if (!Number.isFinite(rawAmt) || rawAmt <= 0) return null;
+          const bCur = trip.budgetCurrency || 'TWD';
+          const budgetLocal = convertValueToTripLocal(rawAmt, bCur, trip);
+          if (budgetLocal <= 0) return null;
+          const spentLocal = totalSpentLocal.value;
+          const remainingLocal = budgetLocal - spentLocal;
+          const percent = Math.round((spentLocal / budgetLocal) * 100);
+          const sym = bCur === 'TWD' ? 'NT$' : trip.currencySymbol;
+          return {
+            budgetLocal,
+            remainingLocal,
+            percent,
+            isOver: remainingLocal < 0,
+            isWarning: remainingLocal >= 0 && percent >= 80,
+            budgetDisplay: `${sym} ${formatAmount(rawAmt, bCur)}`
+          };
+        });
+
+        const openBudgetEdit = () => {
+          if (!activeTrip.value) return;
+          budgetForm.value = {
+            amount: activeTrip.value.budgetAmount || null,
+            currency: activeTrip.value.budgetCurrency || 'TWD'
+          };
+          budgetEditOpen.value = true;
+        };
+
+        const saveBudgetSetting = async () => {
+          if (!activeTrip.value) return;
+          const val = Number(budgetForm.value.amount);
+          if (!Number.isFinite(val) || val <= 0) {
+            activeTrip.value.budgetAmount = null;
+            budgetEditOpen.value = false;
+            await persistActiveTrip();
+            showToast('已清除本趟旅費預算');
+            return;
+          }
+          activeTrip.value.budgetAmount = val;
+          activeTrip.value.budgetCurrency = budgetForm.value.currency || 'TWD';
+          budgetEditOpen.value = false;
+          await persistActiveTrip();
+          showToast('已更新旅費預算進度條');
+        };
+
         const categoryBreakdown = computed(() => {
           const total = totalSpentLocal.value;
           if (!activeTrip.value || total <= 0) return [];
           const sums = {};
           (activeTrip.value.expenses || []).forEach(exp => {
+            if (exp?.isSettlement) return;
             const cat = expenseCategories.includes(exp.category) ? exp.category : '其他';
             sums[cat] = (sums[cat] || 0) + toLocalAmount(exp);
           });
@@ -7513,19 +8277,25 @@
           if (!activeTrip.value) return [];
           const paid = {};
           const owed = {};
-          activeTrip.value.companions.forEach(p => { paid[p] = 0; owed[p] = 0; });
+          const net = {};
+          const ensure = (p) => {
+            if (paid[p] === undefined) { paid[p] = 0; owed[p] = 0; net[p] = 0; }
+          };
+          activeTrip.value.companions.forEach(ensure);
 
           (activeTrip.value.expenses || []).forEach(exp => {
             const amtLocal = toLocalAmount(exp);
             const shares = getExpenseSharesLocal(exp);
             if (amtLocal <= 0 || Object.keys(shares).length === 0) return;
 
-            if (paid[exp.payer] === undefined) { paid[exp.payer] = 0; owed[exp.payer] = owed[exp.payer] || 0; }
-            paid[exp.payer] += amtLocal;
+            ensure(exp.payer);
+            net[exp.payer] += amtLocal;
+            if (!exp.isSettlement) paid[exp.payer] += amtLocal;
 
             Object.entries(shares).forEach(([p, shareVal]) => {
-              if (owed[p] === undefined) { owed[p] = 0; paid[p] = paid[p] || 0; }
-              owed[p] += shareVal;
+              ensure(p);
+              net[p] -= shareVal;
+              if (!exp.isSettlement) owed[p] += shareVal;
             });
           });
 
@@ -7533,9 +8303,40 @@
             person,
             paidLocal: paid[person] || 0,
             owedLocal: owed[person] || 0,
-            netLocal: (paid[person] || 0) - (owed[person] || 0)
+            netLocal: net[person] || 0
           }));
         });
+
+        const confirmMarkSettlementPaid = (s) => {
+          if (!activeTrip.value || !s) return;
+          const cur = activeTrip.value.currencyCode;
+          const sym = activeTrip.value.currencySymbol;
+          const isDec = DECIMAL_CURRENCIES.has(cur);
+          const cleanAmt = isDec ? Number(s.amountLocal.toFixed(2)) : Math.round(s.amountLocal);
+          const twdNote = cur !== 'TWD' ? `（約 NT$ ${formatAmount(cleanAmt * activeTrip.value.exchangeRate, 'TWD')}）` : '';
+          openConfirm(
+            '標記已還款並歸零？',
+            `確認 ${s.from} 已轉帳／交付 ${sym} ${formatAmount(cleanAmt, cur)}${twdNote} 給 ${s.to}？系統將記錄一筆結清還款（不計入總花費），隨時可刪除撤銷。`,
+            async () => {
+              if (!activeTrip.value) return;
+              activeTrip.value.expenses.unshift({
+                id: 'stl-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                title: `還款結清：${s.from} ➔ ${s.to}`,
+                category: '還款',
+                date: getTodayIsoDate(),
+                amount: cleanAmt,
+                currency: cur,
+                payer: s.from,
+                splitType: 'equal',
+                splitAmong: [s.to],
+                isSettlement: true,
+                createdAt: Date.now()
+              });
+              await persistActiveTrip();
+              showToast(`已結清 ${s.from} ➔ ${s.to} 的款項！`, 'fa-solid fa-handshake');
+            }
+          );
+        };
 
         const settlements = computed(() => {
           if (!activeTrip.value) return [];
@@ -8335,7 +9136,7 @@
             : (activeTrip.value ? [activeTrip.value] : []);
           return {
             app: 'global-trip-planner',
-            schemaVersion: 7,
+            schemaVersion: 9,
             exportedAt: new Date().toISOString(),
             roomId: currentRoomId.value,
             scope,
@@ -8443,6 +9244,9 @@
             hotels: Array.isArray(raw.hotels) ? raw.hotels : [],
             packingList: Array.isArray(raw.packingList) ? raw.packingList : [],
             shoppingList: Array.isArray(raw.shoppingList) ? raw.shoppingList : [],
+            archived: Boolean(raw.archived),
+            budgetAmount: Number.isFinite(Number(raw.budgetAmount)) && Number(raw.budgetAmount) > 0 ? Number(raw.budgetAmount) : null,
+            budgetCurrency: raw.budgetCurrency || 'TWD',
             updatedAt: Date.now() + idx
           };
         };
@@ -8593,6 +9397,8 @@
           if (bigCard.value.open) { bigCard.value.open = false; return; }
           if (printModal.value.open) { printModal.value.open = false; return; }
           if (confirmModal.value.open) { confirmModal.value.open = false; return; }
+          if (tripEditModal.value.open) { tripEditModal.value.open = false; return; }
+          if (tripDuplicateModal.value.open) { tripDuplicateModal.value.open = false; return; }
           if (expenseModal.value.open) { expenseModal.value.open = false; return; }
           if (itineraryModal.value.open) { itineraryModal.value.open = false; return; }
           if (translatorModal.value.open) { translatorModal.value.open = false; return; }
@@ -8816,6 +9622,29 @@
           triggerImportFile,
           onImportFileSelected,
           importFromText,
+          themeChoices,
+          showArchivedTrips,
+          activeTrips,
+          archivedTrips,
+          getTripCountdown,
+          tripEditModal,
+          tripEditForm,
+          openTripEditModal,
+          saveTripEdit,
+          toggleArchiveTrip,
+          tripDuplicateModal,
+          tripDuplicateForm,
+          openTripDuplicateModal,
+          executeDuplicateTrip,
+          translatorReversed,
+          swapTranslatorDirection,
+          recordExpenseFromItinerary,
+          budgetEditOpen,
+          budgetForm,
+          budgetSummary,
+          openBudgetEdit,
+          saveBudgetSetting,
+          confirmMarkSettlementPaid,
           toast,
           confirmModal,
           openConfirm,
