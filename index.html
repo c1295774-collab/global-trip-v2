@@ -1269,15 +1269,29 @@
                     <!-- Action Bar -->
                     <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2" @click.stop>
                       <div class="flex items-center gap-1.5 text-[11px] text-slate-400 min-w-0">
-                        <i class="fa-solid fa-map-pin shrink-0" :style="{ color: activeTheme.primary }"></i>
-                        <span v-if="item.lat && item.lng" class="truncate">
-                          {{ getDistanceText(item) ? '距定位 ' + getDistanceText(item) : '已標記地圖座標' }}
-                        </span>
-                        <span v-else>未設定座標</span>
+                        <template v-if="hasCoordinatePair(item.lat, item.lng)">
+                          <i class="fa-solid fa-map-pin shrink-0" :style="{ color: activeTheme.primary }"></i>
+                          <span class="truncate">
+                            {{ getDistanceText(item) ? '距定位 ' + getDistanceText(item) : '已標記地圖座標' }}
+                          </span>
+                        </template>
+                        <button
+                          v-else
+                          type="button"
+                          @click="openItineraryModal(item, null, true)"
+                          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-[10px] font-bold transition active:scale-95"
+                        >
+                          <i class="fa-solid fa-location-crosshairs text-[9px]"></i>
+                          <span>未定位 · 點此精準定位</span>
+                        </button>
                       </div>
 
                       <div class="flex items-center gap-2 shrink-0">
-                        <button @click="viewOnMap(item)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
+                        <button
+                          v-if="hasCoordinatePair(item.lat, item.lng)"
+                          @click="viewOnMap(item)"
+                          class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition active:scale-95 flex items-center gap-1"
+                        >
                           <i class="fa-regular fa-map" :style="{ color: activeTheme.primary }"></i>
                           <span>{{ isDesktopSplit ? '地圖聚焦' : '地圖查看' }}</span>
                         </button>
@@ -2039,9 +2053,77 @@
                 <input v-model="itineraryForm.time" type="time" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none" />
               </div>
 
+              <!-- Place Name + Instant Dual-Engine Candidate Search -->
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">地點名稱</label>
-                <input v-model.trim="itineraryForm.title" type="text" required :placeholder="`輸入任一 ${activeTrip.destinationName} 景點，儲存時自動查座標`" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none" />
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-600">地點名稱</label>
+                  <span class="text-[10px] text-slate-400">點右側可先預覽候選座標</span>
+                </div>
+                <div class="flex gap-2">
+                  <input
+                    v-model.trim="itineraryForm.title"
+                    @keydown.enter.prevent="runCandidateSearch"
+                    type="text"
+                    required
+                    :placeholder="`輸入 ${activeTrip.destinationName} 景點或英文店名`"
+                    class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    @click="runCandidateSearch"
+                    :disabled="!itineraryForm.title || isSearchingCandidates"
+                    class="shrink-0 px-3 py-2.5 rounded-xl text-xs font-bold border transition active:scale-95 disabled:opacity-50 flex items-center gap-1.5"
+                    :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary, borderColor: activeTheme.primaryBorder }"
+                    title="搜尋並挑選精準地點座標"
+                  >
+                    <i :class="isSearchingCandidates ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-magnifying-glass-location'"></i>
+                    <span>{{ isSearchingCandidates ? '搜尋中' : '查座標' }}</span>
+                  </button>
+                </div>
+
+                <!-- Candidate Search Results List -->
+                <div v-if="placeCandidates.length > 0" class="mt-2 rounded-2xl border border-slate-200/90 bg-slate-50/90 overflow-hidden">
+                  <div class="px-3 py-1.5 bg-slate-100/90 border-b border-slate-200/70 flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-600">
+                      <i class="fa-solid fa-list-check mr-1 text-theme-primary"></i>找到 {{ placeCandidates.length }} 筆候選地點（點擊鎖定座標）
+                    </span>
+                    <button type="button" @click="placeCandidates = []" class="text-[10px] text-slate-400 hover:text-slate-700 font-semibold">關閉</button>
+                  </div>
+                  <div class="divide-y divide-slate-200/60 max-h-48 overflow-y-auto no-scrollbar">
+                    <button
+                      type="button"
+                      v-for="cand in placeCandidates"
+                      :key="cand.id"
+                      @click="selectCandidate(cand)"
+                      class="w-full px-3 py-2 text-left hover:bg-white transition flex items-start justify-between gap-2"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-xs font-bold text-slate-800 truncate">{{ cand.name }}</span>
+                          <span
+                            class="text-[9px] font-bold px-1.5 py-0.2 rounded"
+                            :class="cand.isFar ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'"
+                          >
+                            距市中心 {{ cand.distText }}
+                          </span>
+                          <span class="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-slate-200/70 text-slate-500">
+                            {{ cand.source }}
+                          </span>
+                        </div>
+                        <div v-if="cand.address" class="text-[10px] text-slate-400 truncate mt-0.5">{{ cand.address }}</div>
+                      </div>
+                      <span class="shrink-0 text-[10px] font-bold px-2 py-1 rounded-lg bg-theme-soft text-theme-primary mt-0.5">
+                        選用
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- No Candidates Found Honest Tip -->
+                <div v-else-if="placeSearchDone && placeSearchMessage" class="mt-2 rounded-xl px-3 py-2 bg-amber-50 border border-amber-200/80 text-[11px] text-amber-800 flex items-start gap-2">
+                  <i class="fa-solid fa-circle-info mt-0.5 shrink-0 text-amber-600"></i>
+                  <span>{{ placeSearchMessage }}</span>
+                </div>
               </div>
 
               <div>
@@ -2049,21 +2131,95 @@
                 <textarea v-model.trim="itineraryForm.note" rows="2" placeholder="必吃餐點、交通方式或預約提醒..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none resize-none"></textarea>
               </div>
 
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label class="text-xs font-semibold text-slate-600">地圖座標（留空儲存時自動查）</label>
-                  <button
-                    v-if="itineraryForm.lat !== null || itineraryForm.lng !== null"
-                    type="button"
-                    @click="clearItineraryCoords"
-                    class="text-[10px] font-semibold text-theme-primary hover:underline"
-                  >
-                    清空以重新查座標
-                  </button>
+              <!-- Precision Coordinate Toolkit: Google Maps URL Paste + Mini-Map Pin Picker -->
+              <div class="rounded-2xl border border-slate-200/90 bg-[#FAF9F6] p-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <i class="fa-solid fa-bullseye text-xs" :style="{ color: activeTheme.primary }"></i>
+                    <span class="text-xs font-bold text-slate-800">精準地圖定位</span>
+                    <span
+                      v-if="hasCoordinatePair(itineraryForm.lat, itineraryForm.lng)"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 truncate"
+                    >
+                      ✓ {{ coordVerifiedLabel || '已設定座標' }}
+                    </span>
+                    <span
+                      v-else
+                      class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-200/70 text-slate-500"
+                    >
+                      尚未鎖定
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      @click="toggleMiniPickerMap"
+                      class="px-2.5 py-1 rounded-lg text-[10px] font-bold border transition active:scale-95 flex items-center gap-1"
+                      :style="showMiniPickerMap
+                        ? { backgroundColor: activeTheme.primary, color: '#FFFFFF', borderColor: activeTheme.primary }
+                        : { backgroundColor: '#FFFFFF', color: activeTheme.primary, borderColor: activeTheme.primaryBorder }"
+                    >
+                      <i class="fa-solid fa-map-pin text-[9px]"></i>
+                      <span>{{ showMiniPickerMap ? '收合微調地圖' : '點地圖微調' }}</span>
+                    </button>
+                    <button
+                      v-if="itineraryForm.lat !== null || itineraryForm.lng !== null"
+                      type="button"
+                      @click="clearItineraryCoords"
+                      class="text-[10px] font-semibold text-rose-500 hover:underline"
+                    >
+                      清空
+                    </button>
+                  </div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                  <input v-model.number="itineraryForm.lat" type="number" step="any" placeholder="緯度 Lat（自動定位）" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none" />
-                  <input v-model.number="itineraryForm.lng" type="number" step="any" placeholder="經度 Lng（自動定位）" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none" />
+
+                <!-- Quick Google Maps URL / Lat,Lng Paste Input -->
+                <div>
+                  <div class="flex gap-1.5">
+                    <input
+                      v-model.trim="mapsPasteInput"
+                      @paste="onMapsPasteEvent"
+                      @keydown.enter.prevent="applyMapsPasteInput"
+                      type="text"
+                      placeholder="貼上 Google Maps 網址 或 經緯度 (例 35.7148, 139.7967)"
+                      class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-[11px] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      @click="applyMapsPasteInput"
+                      :disabled="!mapsPasteInput"
+                      class="shrink-0 px-3 py-2 rounded-xl bg-slate-900 text-white text-[11px] font-bold active:scale-95 transition disabled:opacity-40"
+                    >
+                      解析
+                    </button>
+                  </div>
+                  <p
+                    v-if="mapsPasteFeedback.text"
+                    class="text-[10px] font-medium mt-1.5 leading-relaxed"
+                    :class="mapsPasteFeedback.type === 'error' ? 'text-amber-700' : 'text-emerald-700'"
+                  >
+                    <i :class="mapsPasteFeedback.type === 'error' ? 'fa-solid fa-triangle-exclamation mr-1' : 'fa-solid fa-circle-check mr-1'"></i>
+                    <span>{{ mapsPasteFeedback.text }}</span>
+                  </p>
+                </div>
+
+                <!-- Interactive Mini-Map Pin Picker -->
+                <div v-if="showMiniPickerMap" class="space-y-1.5">
+                  <div class="relative w-full h-48 rounded-xl overflow-hidden border border-slate-300/80 bg-slate-200">
+                    <div id="picker-mini-map" class="w-full h-full"></div>
+                    <div class="absolute bottom-2 left-2 right-2 z-[400] pointer-events-none flex justify-center">
+                      <span class="bg-slate-900/80 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-sm">
+                        點擊地圖落點，或拖曳圖釘微調至建築物門口
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Manual Lat/Lng Inputs -->
+                <div class="grid grid-cols-2 gap-2.5">
+                  <input v-model.number="itineraryForm.lat" @change="syncPickerMarkerFromForm" type="number" step="any" placeholder="緯度 Lat（選填）" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-mono focus:outline-none" />
+                  <input v-model.number="itineraryForm.lng" @change="syncPickerMarkerFromForm" type="number" step="any" placeholder="經度 Lng（選填）" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-mono focus:outline-none" />
                 </div>
               </div>
 
@@ -2305,12 +2461,12 @@
     //   若部署到 GitHub Pages，可填入你原本那組 6 個 Firebase Key，共用同一個免費專案即可。
     // =========================================================================
     const MY_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyAAeDWnihSnfjrWAJw6eTR2Ve7_SZe8nYc",
-  authDomain: "global-trip-v2.firebaseapp.com",
-  projectId: "global-trip-v2",
-  storageBucket: "global-trip-v2.firebasestorage.app",
-  messagingSenderId: "465069216137",
-  appId: "1:465069216137:web:eba2924bf1ec998f049158"
+      apiKey: "AIzaSyDHGJdYyIUzmQCNQlXoGcVgZ-ANbQzf72A",                        // 👈 貼上你的 apiKey
+      authDomain: "bankok-5dffb.firebaseapp.com", // 👈 貼上你的 authDomain
+      projectId: "bankok-5dffb",                  // 👈 貼上你的 projectId
+      storageBucket: "bankok-5dffb.firebasestorage.app", // 👈 貼上你的 storageBucket
+      messagingSenderId: "322671036618", // 👈 貼上你的 messagingSenderId
+      appId: "1:322671036618:web:5442f4d9045d6b41e9cc33"                           // 👈 貼上你的 appId
     };
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'global-trip-template-v1';
@@ -4043,10 +4199,123 @@
         const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', title: '', note: '', lat: null, lng: null });
         const isGeocoding = ref(false);
 
-        const openItineraryModal = (item = null, presetDay = null) => {
+        // Precision Location Picker & Dual-Engine Search State
+        const placeCandidates = ref([]);
+        const isSearchingCandidates = ref(false);
+        const placeSearchDone = ref(false);
+        const placeSearchMessage = ref('');
+        const mapsPasteInput = ref('');
+        const mapsPasteFeedback = ref({ type: '', text: '' });
+        const coordVerifiedLabel = ref('');
+        const showMiniPickerMap = ref(false);
+
+        let pickerMap = null;
+        let pickerMarker = null;
+
+        const destroyPickerMap = () => {
+          if (pickerMap) {
+            try { pickerMap.remove(); } catch {}
+            pickerMap = null;
+            pickerMarker = null;
+          }
+        };
+
+        const setPickerPin = (lat, lng, fly = true) => {
+          if (!pickerMap || !hasCoordinatePair(lat, lng)) return;
+          const nLat = Number(lat);
+          const nLng = Number(lng);
+          const pinIcon = L.divIcon({
+            className: 'custom-pin-wrapper',
+            html: `<div class="custom-map-pin active-pin" style="background-color:${activeTheme.value.primary};"><span><i class="fa-solid fa-location-dot" style="font-size:11px;"></i></span></div>`,
+            iconSize: [34, 34],
+            iconAnchor: [17, 34]
+          });
+          if (!pickerMarker) {
+            pickerMarker = L.marker([nLat, nLng], { icon: pinIcon, draggable: true }).addTo(pickerMap);
+            pickerMarker.on('dragend', (ev) => {
+              const pos = ev.target.getLatLng();
+              itineraryForm.value.lat = Number(pos.lat.toFixed(6));
+              itineraryForm.value.lng = Number(pos.lng.toFixed(6));
+              coordVerifiedLabel.value = '地圖拖曳微調';
+            });
+          } else {
+            pickerMarker.setLatLng([nLat, nLng]);
+            pickerMarker.setIcon(pinIcon);
+          }
+          if (fly) pickerMap.flyTo([nLat, nLng], Math.max(pickerMap.getZoom(), 16), { duration: 0.45 });
+        };
+
+        const initPickerMap = () => {
+          nextTick(() => {
+            setTimeout(() => {
+              const el = document.getElementById('picker-mini-map');
+              if (!el || !showMiniPickerMap.value) return;
+              destroyPickerMap();
+
+              const hasCoords = hasCoordinatePair(itineraryForm.value.lat, itineraryForm.value.lng);
+              const initLat = hasCoords ? Number(itineraryForm.value.lat) : Number(activeTrip.value?.centerLat || 35.6762);
+              const initLng = hasCoords ? Number(itineraryForm.value.lng) : Number(activeTrip.value?.centerLng || 139.6503);
+              const initZoom = hasCoords ? 16 : 12;
+
+              pickerMap = L.map('picker-mini-map', { zoomControl: true, attributionControl: false }).setView([initLat, initLng], initZoom);
+              const cfg = tileLayersConfig[mapStyleKey.value] || tileLayersConfig.google_en;
+              L.tileLayer(cfg.url, cfg.options).addTo(pickerMap);
+
+              if (hasCoords) {
+                setPickerPin(initLat, initLng, false);
+              }
+
+              pickerMap.on('click', (ev) => {
+                const lat = Number(ev.latlng.lat.toFixed(6));
+                const lng = Number(ev.latlng.lng.toFixed(6));
+                itineraryForm.value.lat = lat;
+                itineraryForm.value.lng = lng;
+                coordVerifiedLabel.value = '地圖手動落點';
+                setPickerPin(lat, lng, false);
+              });
+
+              setTimeout(() => { if (pickerMap) pickerMap.invalidateSize(true); }, 120);
+            }, 90);
+          });
+        };
+
+        const toggleMiniPickerMap = () => {
+          showMiniPickerMap.value = !showMiniPickerMap.value;
+          if (showMiniPickerMap.value) {
+            initPickerMap();
+          } else {
+            destroyPickerMap();
+          }
+        };
+
+        const syncPickerMarkerFromForm = () => {
+          if (hasCoordinatePair(itineraryForm.value.lat, itineraryForm.value.lng)) {
+            coordVerifiedLabel.value = '手動輸入座標';
+            if (showMiniPickerMap.value && pickerMap) {
+              setPickerPin(itineraryForm.value.lat, itineraryForm.value.lng, true);
+            }
+          }
+        };
+
+        watch(() => itineraryModal.value.open, (isOpen) => {
+          if (!isOpen) {
+            showMiniPickerMap.value = false;
+            destroyPickerMap();
+          }
+        });
+
+        const openItineraryModal = (item = null, presetDay = null, openPicker = false) => {
+          placeCandidates.value = [];
+          placeSearchDone.value = false;
+          placeSearchMessage.value = '';
+          mapsPasteInput.value = '';
+          mapsPasteFeedback.value = { type: '', text: '' };
+          showMiniPickerMap.value = Boolean(openPicker);
+
           if (item) {
             itineraryModal.value = { open: true, isEdit: true, editId: item.id, originalDay: item.day };
             itineraryForm.value = { ...item };
+            coordVerifiedLabel.value = hasCoordinatePair(item.lat, item.lng) ? '已儲存座標' : '';
           } else {
             const targetDay = presetDay ?? selectedDay.value;
             itineraryModal.value = { open: true, isEdit: false, editId: null, originalDay: targetDay };
@@ -4059,6 +4328,11 @@
               lat: null,
               lng: null
             };
+            coordVerifiedLabel.value = '';
+          }
+
+          if (openPicker) {
+            initPickerMap();
           }
         };
 
@@ -4075,7 +4349,13 @@
         const clearItineraryCoords = () => {
           itineraryForm.value.lat = null;
           itineraryForm.value.lng = null;
-          showToast('已清空座標，儲存時將重新自動定位');
+          coordVerifiedLabel.value = '';
+          mapsPasteFeedback.value = { type: '', text: '' };
+          if (pickerMarker && pickerMap) {
+            pickerMap.removeLayer(pickerMarker);
+            pickerMarker = null;
+          }
+          showToast('已清空座標，可重新搜尋或點地圖落點');
         };
 
         const applyPresetSpot = (spot) => {
@@ -4083,34 +4363,334 @@
           itineraryForm.value.category = spot.category || '景點';
           itineraryForm.value.lat = spot.lat;
           itineraryForm.value.lng = spot.lng;
+          coordVerifiedLabel.value = '熱門景點精準座標';
+          placeCandidates.value = [];
+          placeSearchDone.value = false;
+          if (showMiniPickerMap.value && pickerMap) setPickerPin(spot.lat, spot.lng, true);
           showToast(`已帶入「${spot.short}」精準座標`);
         };
 
-        const geocodePlaceInActiveCity = async (placeName) => {
-          const cityContext = activeTrip.value ? `${activeTrip.value.destinationName} ${activeTrip.value.countryNameZh}` : '';
-          try {
+        // Smart Query Cleaning: Strip itinerary action noise & brackets before geocoding
+        const cleanPlaceQuery = (rawTitle) => {
+          let s = String(rawTitle || '').trim();
+          // Remove bracketed remarks like (必吃), （2人）, 【預約】
+          s = s.replace(/[（(【\[][^）)\]】]*[）)\]】]/g, ' ');
+          // Strip common non-location itinerary modifiers
+          const noisePattern = /(?:高空夜景|看夜景|賞夜景|逛街換匯|買伴手禮|寄放行李|check[-\s]?in|check[-\s]?out|散步|漫步|散策|逛街|逛逛|行程|集合|預約|必吃|午餐|晚餐|早餐|早午餐|下午茶|宵夜|吃飯|用餐|拍照|打卡|入住|退房|出發|抵達|體驗|參觀|血拼|換匯|美食)/gi;
+          s = s.replace(noisePattern, ' ');
+          s = s.replace(/[|｜·•—–\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+          return s || String(rawTitle || '').trim();
+        };
+
+        const getPrimaryCityToken = () => {
+          const raw = activeTrip.value?.destinationName || '';
+          // Prefer English city token if bilingual (e.g. "Tokyo 東京" -> "Tokyo"), else raw
+          const enMatch = raw.match(/[A-Za-z][A-Za-z\s.-]{1,}/);
+          return (enMatch ? enMatch[0] : raw).trim();
+        };
+
+        // Parse Google Maps URLs (full URLs, !3d!4d, @lat,lng, ?q=lat,lng) or plain "lat, lng"
+        const parseMapsUrlOrCoords = (rawText) => {
+          const text = String(rawText || '').trim();
+          if (!text) return { ok: false, message: '請先貼上 Google Maps 網址或經緯度座標' };
+
+          if (/(?:maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(text)) {
+            return {
+              ok: false,
+              isShortLink: true,
+              message: '短網址受瀏覽器跨網域限制無法自動展開。請在瀏覽器點開該連結後複製完整網址，或直接長按 Google 地圖紅點複製經緯度貼上！'
+            };
+          }
+
+          let decoded = text;
+          try { decoded = decodeURIComponent(text); } catch {}
+
+          // Extract optional place name from /place/<name>/
+          let placeNameHint = '';
+          const placeMatch = decoded.match(/\/place\/([^/@?]+)/i);
+          if (placeMatch && placeMatch[1]) {
+            placeNameHint = placeMatch[1].replace(/\+/g, ' ').trim();
+          }
+
+          const buildOk = (latStr, lngStr, source) => {
+            const lat = Number(latStr);
+            const lng = Number(lngStr);
+            if (!hasCoordinatePair(lat, lng)) return null;
+            return { ok: true, lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), source, placeNameHint };
+          };
+
+          // 1. Most accurate: Google Maps exact POI pin !3dLAT!4dLNG (use last match)
+          const bangMatches = [...decoded.matchAll(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/g)];
+          if (bangMatches.length > 0) {
+            const last = bangMatches[bangMatches.length - 1];
+            const hit = buildOk(last[1], last[2], 'Google Maps 地標精準解析');
+            if (hit) return hit;
+          }
+
+          // 2. Query parameter coordinates: ?q=lat,lng / &query=lat,lng / &ll=lat,lng / destination=lat,lng
+          const qMatch = decoded.match(/[?&](?:q|query|ll|destination|daddr)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/i);
+          if (qMatch) {
+            const hit = buildOk(qMatch[1], qMatch[2], '地圖連結座標解析');
+            if (hit) return hit;
+          }
+
+          // 3. Google Maps viewport center /@lat,lng,zoom
+          const atMatch = decoded.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+          if (atMatch) {
+            const hit = buildOk(atMatch[1], atMatch[2], 'Google Maps 網址解析');
+            if (hit) return hit;
+          }
+
+          // 4. OpenStreetMap hash #map=zoom/lat/lng
+          const osmMatch = decoded.match(/#map=\d+\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/i);
+          if (osmMatch) {
+            const hit = buildOk(osmMatch[1], osmMatch[2], 'OSM 網址解析');
+            if (hit) return hit;
+          }
+
+          // 5. Plain lat, lng coordinates (supports full-width comma or space)
+          const plainMatch = text.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,，\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+          if (plainMatch) {
+            const hit = buildOk(plainMatch[1], plainMatch[2], '手動經緯度解析');
+            if (hit) return hit;
+          }
+
+          return {
+            ok: false,
+            message: '無法辨識座標格式。請確認貼上的是含 @經緯度 的完整 Google Maps 網址，或純數字座標（如 13.7466, 100.5347）。'
+          };
+        };
+
+        const applyMapsPasteInput = () => {
+          const res = parseMapsUrlOrCoords(mapsPasteInput.value);
+          if (!res.ok) {
+            mapsPasteFeedback.value = { type: 'error', text: res.message };
+            return;
+          }
+          itineraryForm.value.lat = res.lat;
+          itineraryForm.value.lng = res.lng;
+          if (!itineraryForm.value.title && res.placeNameHint) {
+            itineraryForm.value.title = res.placeNameHint;
+          }
+          coordVerifiedLabel.value = res.source;
+          placeCandidates.value = [];
+          placeSearchDone.value = false;
+
+          const cLat = Number(activeTrip.value?.centerLat);
+          const cLng = Number(activeTrip.value?.centerLng);
+          const distStr = hasCoordinatePair(cLat, cLng)
+            ? `（距 ${activeTrip.value.destinationName} 市中心約 ${formatDistanceShort(calcDistanceMeters(cLat, cLng, res.lat, res.lng))}）`
+            : '';
+          mapsPasteFeedback.value = { type: 'ok', text: `已精準解析座標：${res.lat}, ${res.lng} ${distStr}` };
+          mapsPasteInput.value = '';
+          if (showMiniPickerMap.value && pickerMap) {
+            setPickerPin(res.lat, res.lng, true);
+          }
+          showToast('已精準解析並鎖定座標！');
+        };
+
+        const onMapsPasteEvent = () => {
+          setTimeout(() => {
+            if (mapsPasteInput.value.trim()) applyMapsPasteInput();
+          }, 40);
+        };
+
+        // Dual-Engine Geographically Biased Candidate Search (Presets + Photon + Nominatim)
+        const searchPlaceCandidates = async (rawTitle) => {
+          const trip = activeTrip.value;
+          const centerLat = Number(trip?.centerLat ?? 35.6762);
+          const centerLng = Number(trip?.centerLng ?? 139.6503);
+          const cc = (trip?.countryCode || '').toLowerCase();
+          const validCC = /^[a-z]{2}$/.test(cc) && cc !== 'gl' ? cc : '';
+          const cleaned = cleanPlaceQuery(rawTitle);
+          const rawTrim = String(rawTitle || '').trim();
+          const cityToken = getPrimaryCityToken();
+
+          if (!cleaned && !rawTrim) return [];
+
+          const results = [];
+
+          // A. Instant Local Presets Check
+          const qLower = cleaned.toLowerCase();
+          (trip?.presets || []).forEach((spot, idx) => {
+            const hay = `${spot.short} ${spot.title}`.toLowerCase();
+            if (hay.includes(qLower) || qLower.includes((spot.short || '').toLowerCase())) {
+              const d = calcDistanceMeters(centerLat, centerLng, spot.lat, spot.lng);
+              results.push({
+                id: `preset-${idx}`,
+                name: spot.title,
+                address: `${trip.destinationName} 內建精準座標`,
+                lat: Number(spot.lat),
+                lng: Number(spot.lng),
+                distMeters: d,
+                distText: formatDistanceShort(d),
+                isFar: d > 50000,
+                source: '熱門快選',
+                rankBonus: 300
+              });
+            }
+          });
+
+          const fetchPhoton = async (queryText) => {
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), 4500);
-            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(placeName + ' ' + cityContext)}&limit=1`;
-            const res = await fetch(url, { signal: controller.signal });
-            clearTimeout(timer);
-            if (res.ok) {
-              const data = await res.json();
-              if (Array.isArray(data) && data.length > 0) {
-                return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), exact: true };
-              }
+            try {
+              const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(queryText)}&lat=${centerLat}&lon=${centerLng}&limit=6`;
+              const res = await fetch(url, { signal: controller.signal });
+              if (!res.ok) return [];
+              const json = await res.json();
+              return (json.features || []).map((f, idx) => {
+                const coords = f.geometry?.coordinates || [];
+                const lng = Number(coords[0]);
+                const lat = Number(coords[1]);
+                if (!hasCoordinatePair(lat, lng)) return null;
+                const p = f.properties || {};
+                const name = p.name || p.street || queryText;
+                const addrParts = [p.street, p.district, p.city || p.county, p.state, p.country].filter(Boolean);
+                const d = calcDistanceMeters(centerLat, centerLng, lat, lng);
+                const sameCountry = !validCC || (p.countrycode || '').toLowerCase() === validCC;
+                return {
+                  id: `ph-${idx}-${lat.toFixed(4)}`,
+                  name,
+                  address: [...new Set(addrParts)].join(', '),
+                  lat: Number(lat.toFixed(6)),
+                  lng: Number(lng.toFixed(6)),
+                  distMeters: d,
+                  distText: formatDistanceShort(d),
+                  isFar: d > 50000,
+                  source: 'Photon',
+                  rankBonus: (sameCountry ? 80 : -120) - idx * 6
+                };
+              }).filter(Boolean);
+            } catch {
+              return [];
+            } finally {
+              clearTimeout(timer);
             }
-          } catch (e) {
-            console.warn('Geocode fallback:', e);
-          }
-          const baseLat = Number(activeTrip.value?.centerLat || 35.6762);
-          const baseLng = Number(activeTrip.value?.centerLng || 139.6503);
-          const jitter = () => (Math.random() - 0.5) * 0.012;
-          return {
-            lat: Number((baseLat + jitter()).toFixed(5)),
-            lng: Number((baseLng + jitter()).toFixed(5)),
-            exact: false
           };
+
+          const fetchNominatim = async (queryText) => {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 4500);
+            try {
+              const delta = 0.75;
+              const viewbox = `${(centerLng - delta).toFixed(4)},${(centerLat + delta).toFixed(4)},${(centerLng + delta).toFixed(4)},${(centerLat - delta).toFixed(4)}`;
+              const ccParam = validCC ? `&countrycodes=${validCC}` : '';
+              const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&q=${encodeURIComponent(queryText)}&viewbox=${viewbox}${ccParam}&limit=6`;
+              const res = await fetch(url, {
+                signal: controller.signal,
+                headers: { 'Accept-Language': 'zh-TW,en' }
+              });
+              if (!res.ok) return [];
+              const arr = await res.json();
+              if (!Array.isArray(arr)) return [];
+              return arr.map((item, idx) => {
+                const lat = Number(item.lat);
+                const lng = Number(item.lon);
+                if (!hasCoordinatePair(lat, lng)) return null;
+                const d = calcDistanceMeters(centerLat, centerLng, lat, lng);
+                const parts = String(item.display_name || '').split(',').map(s => s.trim()).filter(Boolean);
+                const name = item.name || parts[0] || queryText;
+                const address = parts.slice(1, 4).join(', ');
+                return {
+                  id: `osm-${idx}-${lat.toFixed(4)}`,
+                  name,
+                  address,
+                  lat: Number(lat.toFixed(6)),
+                  lng: Number(lng.toFixed(6)),
+                  distMeters: d,
+                  distText: formatDistanceShort(d),
+                  isFar: d > 50000,
+                  source: 'OSM',
+                  rankBonus: 70 - idx * 6
+                };
+              }).filter(Boolean);
+            } catch {
+              return [];
+            } finally {
+              clearTimeout(timer);
+            }
+          };
+
+          // B. Pass 1: Parallel Photon (geo-biased bare query) + Nominatim (country/viewbox scoped)
+          const [ph1, osm1] = await Promise.all([
+            fetchPhoton(cleaned),
+            fetchNominatim(cityToken && !cleaned.toLowerCase().includes(cityToken.toLowerCase()) ? `${cleaned} ${cityToken}` : cleaned)
+          ]);
+          results.push(...ph1, ...osm1);
+
+          // C. Pass 2 fallback if no nearby match (< 80 km) found yet
+          const hasNearby = results.some(r => r.distMeters <= 80000);
+          if (!hasNearby) {
+            const firstSeg = cleaned.split(/[與及、\/]/)[0]?.trim();
+            const fallbackQuery = (firstSeg && firstSeg.length >= 2 && firstSeg !== cleaned)
+              ? firstSeg
+              : (cityToken ? `${cleaned} ${cityToken}` : rawTrim);
+            const [ph2, osm2] = await Promise.all([
+              fetchPhoton(fallbackQuery),
+              fetchNominatim(cleaned)
+            ]);
+            results.push(...ph2, ...osm2);
+          }
+
+          // D. Score, filter absurd outliers (> 250 km) & deduplicate within 80m
+          const filtered = results.filter(r => r.distMeters <= 250000);
+          const scored = filtered.map(r => {
+            const distScore = r.distMeters <= 15000 ? 150
+              : (r.distMeters <= 50000 ? 90 : (r.distMeters <= 100000 ? 20 : -60));
+            return { ...r, _score: (r.rankBonus || 0) + distScore - (r.distMeters / 2500) };
+          });
+          scored.sort((a, b) => b._score - a._score);
+
+          const deduped = [];
+          for (const cand of scored) {
+            const isDup = deduped.some(existing => calcDistanceMeters(existing.lat, existing.lng, cand.lat, cand.lng) < 80);
+            if (!isDup) deduped.push(cand);
+            if (deduped.length >= 5) break;
+          }
+          return deduped;
+        };
+
+        const runCandidateSearch = async () => {
+          const q = itineraryForm.value.title.trim();
+          if (!q) {
+            showToast('請先輸入地點名稱', 'fa-solid fa-circle-exclamation');
+            return;
+          }
+          // If user accidentally typed/pasted a Maps URL or coordinates into the title box, handle it nicely!
+          if (/google\.com\/maps|maps\.app\.goo\.gl/i.test(q) || /^\s*-?\d{1,2}\.\d+\s*[,，\s]\s*-?\d{1,3}\.\d+\s*$/.test(q)) {
+            mapsPasteInput.value = q;
+            applyMapsPasteInput();
+            return;
+          }
+          isSearchingCandidates.value = true;
+          placeSearchDone.value = false;
+          placeSearchMessage.value = '';
+          placeCandidates.value = [];
+
+          try {
+            const list = await searchPlaceCandidates(q);
+            placeCandidates.value = list;
+            placeSearchDone.value = true;
+            if (list.length === 0) {
+              placeSearchMessage.value = `在 ${activeTrip.value?.destinationName || '當地'} 附近查無「${cleanPlaceQuery(q)}」精準結果。建議改輸入英文店名、貼上 Google Maps 網址，或按「點地圖微調」手動落點。`;
+            }
+          } finally {
+            isSearchingCandidates.value = false;
+          }
+        };
+
+        const selectCandidate = (cand) => {
+          itineraryForm.value.lat = cand.lat;
+          itineraryForm.value.lng = cand.lng;
+          coordVerifiedLabel.value = `${cand.source} · 距市中心 ${cand.distText}`;
+          placeCandidates.value = [];
+          placeSearchDone.value = false;
+          mapsPasteFeedback.value = { type: 'ok', text: `已選定「${cand.name}」（${cand.lat}, ${cand.lng}）` };
+          if (showMiniPickerMap.value && pickerMap) {
+            setPickerPin(cand.lat, cand.lng, true);
+          }
+          showToast(`已鎖定「${cand.name}」座標`);
         };
 
         const saveItinerary = async () => {
@@ -4119,13 +4699,25 @@
           const rawLng = itineraryForm.value.lng;
           let lat = rawLat === null || rawLat === undefined || rawLat === '' ? null : Number(rawLat);
           let lng = rawLng === null || rawLng === undefined || rawLng === '' ? null : Number(rawLng);
+          let autoMatchInfo = null;
 
-          if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+          if (!hasCoordinatePair(lat, lng)) {
             isGeocoding.value = true;
-            const geo = await geocodePlaceInActiveCity(itineraryForm.value.title);
-            lat = geo.lat;
-            lng = geo.lng;
-            isGeocoding.value = false;
+            try {
+              const candidates = await searchPlaceCandidates(itineraryForm.value.title);
+              const best = candidates.find(c => c.distMeters <= 80000);
+              if (best) {
+                lat = best.lat;
+                lng = best.lng;
+                autoMatchInfo = best;
+              } else {
+                // Honest fallback: DO NOT generate fake random coordinates!
+                lat = null;
+                lng = null;
+              }
+            } finally {
+              isGeocoding.value = false;
+            }
           }
 
           const targetDay = Number(itineraryForm.value.day) || selectedDay.value;
@@ -4135,11 +4727,23 @@
             const idx = activeTrip.value.itinerary.findIndex(i => i.id === itineraryModal.value.editId);
             if (idx !== -1) activeTrip.value.itinerary[idx] = { ...payload, id: itineraryModal.value.editId };
             selectedDay.value = targetDay;
-            showToast(movedDay ? `已將行程搬移至 Day ${targetDay}` : '已更新行程');
+            if (autoMatchInfo) {
+              showToast(`已更新並定位「${autoMatchInfo.name}」（距市中心 ${autoMatchInfo.distText}）`);
+            } else if (!hasCoordinatePair(lat, lng)) {
+              showToast('已更新行程（查無精準座標，可點「未定位」手動貼網址或點地圖）', 'fa-solid fa-circle-info');
+            } else {
+              showToast(movedDay ? `已將行程搬移至 Day ${targetDay}` : '已更新行程');
+            }
           } else {
             activeTrip.value.itinerary.push({ ...payload, id: 'it-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5) });
             selectedDay.value = targetDay;
-            showToast(`已加入 Day ${targetDay} 行程並釘選地圖`);
+            if (autoMatchInfo) {
+              showToast(`已加入 Day ${targetDay} 並定位「${autoMatchInfo.name}」`);
+            } else if (!hasCoordinatePair(lat, lng)) {
+              showToast(`已加入 Day ${targetDay}，但查無精準座標（可點卡片「未定位」貼 Maps 網址）`, 'fa-solid fa-circle-info');
+            } else {
+              showToast(`已加入 Day ${targetDay} 行程並釘選地圖`);
+            }
           }
           itineraryModal.value.open = false;
           await persistActiveTrip();
@@ -4186,10 +4790,19 @@
 
         const onItineraryCardClick = (item) => {
           if (!isDesktopSplit.value) return;
+          if (!hasCoordinatePair(item.lat, item.lng)) {
+            showToast('此景點尚未定位，點「未定位」即可貼 Google Maps 網址或點地圖釘選', 'fa-solid fa-circle-info');
+            return;
+          }
           focusMapItem(item, false);
         };
 
         const viewOnMap = (item) => {
+          if (!hasCoordinatePair(item.lat, item.lng)) {
+            openItineraryModal(item, null, true);
+            showToast('此景點尚未設定座標，請在地圖上落點或貼上 Google Maps 網址', 'fa-solid fa-circle-info');
+            return;
+          }
           selectedDay.value = item.day;
           if (isDesktopSplit.value && activeTab.value === 'itinerary') {
             nextTick(() => {
@@ -4914,6 +5527,7 @@
         });
 
         onUnmounted(() => {
+          destroyPickerMap();
           if (unsubTrips) unsubTrips();
           if (unsubAuth) unsubAuth();
           window.removeEventListener('resize', handleWindowResize);
@@ -4977,13 +5591,28 @@
           totalItineraryCount,
           overviewDays,
           currentDayTotalDistanceText,
+          hasCoordinatePair,
           itineraryModal,
           itineraryForm,
           isGeocoding,
+          placeCandidates,
+          isSearchingCandidates,
+          placeSearchDone,
+          placeSearchMessage,
+          mapsPasteInput,
+          mapsPasteFeedback,
+          coordVerifiedLabel,
+          showMiniPickerMap,
           openItineraryModal,
           shiftFormTime,
           clearItineraryCoords,
           applyPresetSpot,
+          runCandidateSearch,
+          selectCandidate,
+          applyMapsPasteInput,
+          onMapsPasteEvent,
+          toggleMiniPickerMap,
+          syncPickerMarkerFromForm,
           saveItinerary,
           deleteItinerary,
           getCardWeather,
