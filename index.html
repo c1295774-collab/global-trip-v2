@@ -577,34 +577,93 @@
     <!-- ========================================== -->
     <main v-show="activeTab === 'home'" class="home-main flex-1 overflow-y-auto px-4 pt-4 pb-28 space-y-4 no-scrollbar">
 
-      <!-- Editorial Slow-Travel Hero Card (Themed Dynamically) -->
+      <!-- Editorial Slow-Travel Hero Card (HD Real Destination Photo + SVG Fallback) -->
       <section
-        class="home-hero card-theme rounded-[28px] p-5 border shadow-[0_4px_24px_rgba(15,23,42,0.04)] text-center relative overflow-hidden transition-all duration-500"
-        :class="activeTheme.patternClass"
+        class="home-hero card-theme rounded-[28px] p-5 border shadow-[0_6px_26px_rgba(15,23,42,0.06)] text-center relative overflow-hidden transition-all duration-500 flex flex-col justify-between"
+        :class="[
+          showRealHeroPhoto ? 'min-h-[232px] md:min-h-[272px] bg-slate-900 border-slate-900/15' : activeTheme.patternClass
+        ]"
       >
-        <!-- Destination Visual Style & Departure Countdown Tag -->
-        <div class="flex items-center justify-center flex-wrap gap-1.5 mb-2">
-          <span
-            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border shadow-sm bg-white/85 backdrop-blur-sm transition-all duration-300"
-            :style="{ color: activeTheme.primary, borderColor: activeTheme.primaryBorder }"
-          >
-            <span>{{ activeHeroCountry.flag }}</span>
-            <span>{{ activeHeroCountry.name }}</span>
-            <span class="opacity-35">·</span>
-            <span>{{ activeHeroMeta.badge }}</span>
-          </span>
-          <span
-            v-if="activeTrip && !detectedPreview && getTripCountdown(activeTrip)"
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border shadow-sm backdrop-blur-sm"
-            :class="getTripCountdown(activeTrip).badgeClass"
-          >
-            <i :class="getTripCountdown(activeTrip).icon" class="text-[9px]"></i>
-            <span>{{ getTripCountdown(activeTrip).label }}</span>
-          </span>
+        <!-- Full-Bleed HD Real Photo Backdrop Layer -->
+        <template v-if="showRealHeroPhoto && displayedHeroPhoto">
+          <!-- Subtle Theme Backdrop Behind Image While Painting -->
+          <div
+            class="absolute inset-0 pointer-events-none"
+            :style="{ background: `linear-gradient(135deg, ${activeTheme.primary}, ${activeTheme.primaryDark})` }"
+          ></div>
+          <img
+            ref="heroImgRef"
+            :key="displayedHeroPhoto.url"
+            :src="displayedHeroPhoto.url"
+            :alt="activeHeroCountry.name"
+            loading="eager"
+            decoding="async"
+            referrerpolicy="no-referrer"
+            @load="heroPhotoLoaded = true"
+            @error="onHeroPhotoError"
+            class="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
+            :class="heroPhotoLoaded ? 'opacity-100' : 'opacity-90'"
+          />
+          <!-- Cinematic Readability Gradient Overlay -->
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/82 via-slate-950/32 to-slate-950/32 pointer-events-none"></div>
+        </template>
+
+        <!-- Top Bar: Destination Pills + Photo Switch / Mode Controls -->
+        <div class="relative z-10 flex items-start justify-between gap-2 mb-2">
+          <!-- Left spacer on desktop to keep badges balanced -->
+          <div class="hidden sm:block w-24 shrink-0"></div>
+
+          <!-- Destination Visual Style & Departure Countdown Tag -->
+          <div class="flex items-center justify-start sm:justify-center flex-wrap gap-1.5 min-w-0">
+            <span
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border shadow-sm backdrop-blur-md transition-all duration-300"
+              :class="showRealHeroPhoto ? 'bg-white/92 text-slate-900 border-white/60' : 'bg-white/85'"
+              :style="showRealHeroPhoto ? {} : { color: activeTheme.primary, borderColor: activeTheme.primaryBorder }"
+            >
+              <span>{{ activeHeroCountry.flag }}</span>
+              <span class="truncate max-w-[160px] sm:max-w-none">{{ activeHeroCountry.name }}</span>
+              <span class="opacity-35">·</span>
+              <span>{{ activeHeroMeta.badge }}</span>
+            </span>
+            <span
+              v-if="activeTrip && !detectedPreview && getTripCountdown(activeTrip)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border shadow-sm backdrop-blur-md"
+              :class="getTripCountdown(activeTrip).badgeClass"
+            >
+              <i :class="getTripCountdown(activeTrip).icon" class="text-[9px]"></i>
+              <span>{{ getTripCountdown(activeTrip).label }}</span>
+            </span>
+          </div>
+
+          <!-- Hero Photo Action Pills (換一張 + 插畫/實景切換) -->
+          <div class="flex items-center justify-end gap-1 shrink-0 sm:w-24">
+            <button
+              v-if="showRealHeroPhoto"
+              type="button"
+              @click="cycleHeroPhoto"
+              :disabled="isLoadingHeroPhotos"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold border transition active:scale-95 backdrop-blur-md bg-slate-950/45 hover:bg-slate-950/65 text-white border-white/25"
+              title="切換此地點的另一張高清實景照"
+            >
+              <i class="fa-solid fa-arrows-rotate text-[9px]" :class="isLoadingHeroPhotos ? 'fa-spin' : ''"></i>
+              <span>換一張</span>
+            </button>
+            <button
+              type="button"
+              @click="toggleHeroVisualMode"
+              class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] border transition active:scale-95 backdrop-blur-md"
+              :class="showRealHeroPhoto
+                ? 'bg-slate-950/45 hover:bg-slate-950/65 text-white/90 border-white/25'
+                : 'bg-white/85 hover:bg-white text-slate-600 border-slate-200 shadow-sm'"
+              :title="heroVisualMode === 'svg' ? '切換回高清實景照' : '切換為極簡地標插畫'"
+            >
+              <i :class="heroVisualMode === 'svg' ? 'fa-regular fa-image' : 'fa-solid fa-pen-nib'"></i>
+            </button>
+          </div>
         </div>
 
-        <!-- Dynamic Destination Landmark Minimalist SVG Illustration -->
-        <div class="w-full h-28 flex items-center justify-center mb-2">
+        <!-- Dynamic Destination Landmark Minimalist SVG Illustration (Shown in SVG Mode or Offline Fallback) -->
+        <div v-if="!showRealHeroPhoto" class="relative z-10 w-full h-28 flex items-center justify-center mb-2">
           <transition name="hero-art" mode="out-in">
             <!-- 🇯🇵 JAPAN: Mount Fuji, Sun & Vermilion Torii Gate -->
             <svg v-if="activeHeroCountry.code === 'JP'" key="art-JP" viewBox="0 0 260 120" class="w-60 h-28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -875,12 +934,32 @@
           </transition>
         </div>
 
-        <h2 class="font-theme-display text-xl font-bold text-slate-900 tracking-tight transition-all duration-300">
-          {{ activeHeroMeta.title }}
-        </h2>
-        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed max-w-[290px] mx-auto">
-          輸入目的地與日期，系統自動偵測該國<strong class="text-slate-700">即時匯率</strong>、<strong class="text-slate-700">語言翻譯</strong>、<strong class="text-slate-700">地圖定位</strong>並切換為<strong class="text-slate-700">當地專屬 UI 風格</strong>。
-        </p>
+        <!-- Bottom Editorial Copy Block -->
+        <div class="relative z-10" :class="showRealHeroPhoto ? 'mt-auto pt-12 sm:pt-16' : ''">
+          <div
+            v-if="showRealHeroPhoto && displayedHeroPhoto?.caption"
+            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/35 backdrop-blur-sm text-[10px] font-semibold text-white/90 mb-1.5 border border-white/15"
+          >
+            <i class="fa-solid fa-camera text-[9px] text-amber-300"></i>
+            <span class="truncate max-w-[220px] sm:max-w-[340px]">{{ displayedHeroPhoto.caption }}</span>
+            <span v-if="activeHeroPhotoPool.length > 1" class="opacity-65 font-mono text-[9px]">
+              ({{ activeHeroPhotoDisplayIndex + 1 }}/{{ activeHeroPhotoPool.length }})
+            </span>
+          </div>
+
+          <h2
+            class="font-theme-display font-bold tracking-tight transition-all duration-300"
+            :class="showRealHeroPhoto ? 'text-2xl sm:text-[26px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]' : 'text-xl text-slate-900'"
+          >
+            {{ activeHeroMeta.title }}
+          </h2>
+          <p
+            class="text-xs mt-1.5 leading-relaxed max-w-[340px] mx-auto"
+            :class="showRealHeroPhoto ? 'text-white/85 drop-shadow-sm' : 'text-slate-500'"
+          >
+            輸入目的地與日期，系統自動偵測該國<strong :class="showRealHeroPhoto ? 'text-white' : 'text-slate-700'">即時匯率</strong>、<strong :class="showRealHeroPhoto ? 'text-white' : 'text-slate-700'">語言翻譯</strong>、<strong :class="showRealHeroPhoto ? 'text-white' : 'text-slate-700'">地圖定位</strong>並切換為<strong :class="showRealHeroPhoto ? 'text-white' : 'text-slate-700'">當地專屬 UI 風格</strong>。
+          </p>
+        </div>
       </section>
 
       <!-- Create New Trip Card (Inspired by SlowMate Aesthetic) -->
@@ -4656,6 +4735,27 @@
                 </div>
               </div>
 
+              <!-- Optional Custom Hero Cover Photo URL -->
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-600">首頁封面實景圖網址（選填）</label>
+                  <button
+                    v-if="tripEditForm.heroPhotoUrl"
+                    type="button"
+                    @click="tripEditForm.heroPhotoUrl = ''"
+                    class="text-[10px] font-semibold text-theme-primary hover:underline"
+                  >
+                    恢復自動抓圖
+                  </button>
+                </div>
+                <input
+                  v-model="tripEditForm.heroPhotoUrl"
+                  type="url"
+                  placeholder="留空則自動依目的地抓取高清實景圖"
+                  class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 focus:outline-none focus:bg-white"
+                />
+              </div>
+
               <!-- Archive Toggle Card -->
               <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 flex items-center justify-between gap-3">
                 <div>
@@ -5491,6 +5591,69 @@
       DEFAULT: { title: '放慢腳步，開啟一場專屬旅行', badge: '環球航線與座標探索' }
     };
 
+    // Curated Scenic Wikipedia Landmark Titles per City (方案 B 精選大片庫 + Wikimedia 自動補抓)
+    // All thumbnails are fetched live at 1280px standard Wikimedia CDN bucket (100% free, fast, zero broken links)
+    const CURATED_CITY_LANDMARKS = [
+      { keys: ['bangkok', '曼谷'], label: 'Bangkok', titles: ["Wat Arun", "Bangkok", "Grand Palace", "Chao Phraya River", "Wat Phra Kaew", "Asiatique"] },
+      { keys: ['chiang mai', '清邁'], label: 'Chiang Mai', titles: ["Wat Phra That Doi Suthep", "Chiang Mai", "Wat Chedi Luang", "Doi Inthanon"] },
+      { keys: ['phuket', '普吉', '普吉島'], label: 'Phuket', titles: ["Phang Nga Bay", "Phi Phi Islands", "Phuket"] },
+      { keys: ['tokyo', '東京'], label: 'Tokyo', titles: ["Mount Fuji", "Shibuya Crossing", "Sensō-ji", "Tokyo", "Tokyo Tower", "Tokyo Skytree"] },
+      { keys: ['kyoto', '京都'], label: 'Kyoto', titles: ["Kinkaku-ji", "Kiyomizu-dera", "Fushimi Inari-taisha", "Arashiyama", "Byōdō-in"] },
+      { keys: ['osaka', '大阪'], label: 'Osaka', titles: ["Osaka Castle", "Dōtonbori", "Osaka", "Umeda Sky Building"] },
+      { keys: ['sapporo', 'hokkaido', '北海道', '札幌', '小樽'], label: 'Hokkaido', titles: ["Otaru", "Hakodate", "Sapporo", "Biei, Hokkaido", "Furano"] },
+      { keys: ['okinawa', '沖繩', '那霸'], label: 'Okinawa', titles: ["Cape Manzamo", "Shuri Castle", "Okinawa Churaumi Aquarium", "Okinawa Island"] },
+      { keys: ['fukuoka', '福岡', '九州'], label: 'Fukuoka', titles: ["Ohori Park", "Fukuoka", "Dazaifu Tenmangū", "Fukuoka Tower"] },
+      { keys: ['nagoya', '名古屋'], label: 'Nagoya', titles: ["Nagoya Castle", "Shirakawa-gō and Gokayama", "Nagoya"] },
+      { keys: ['seoul', '首爾'], label: 'Seoul', titles: ["Gyeongbokgung", "Seoul", "Bukchon Hanok Village", "Cheonggyecheon", "N Seoul Tower"] },
+      { keys: ['busan', '釜山'], label: 'Busan', titles: ["Gwangan Bridge", "Haeundae Beach", "Gamcheon Culture Village", "Haedong Yonggungsa", "Busan"] },
+      { keys: ['jeju', '濟州', '濟州島'], label: 'Jeju', titles: ["Seongsan Ilchulbong", "Hallasan", "Jeju Island", "Cheonjiyeon Waterfall"] },
+      { keys: ['london', '倫敦'], label: 'London', titles: ["Tower Bridge", "Palace of Westminster", "London", "London Eye", "Big Ben"] },
+      { keys: ['edinburgh', '愛丁堡'], label: 'Edinburgh', titles: ["Edinburgh Castle", "Calton Hill", "Edinburgh", "Royal Mile"] },
+      { keys: ['paris', '巴黎'], label: 'Paris', titles: ["Louvre", "Seine", "Paris", "Eiffel Tower", "Arc de Triomphe", "Montmartre"] },
+      { keys: ['nice', '尼斯', '南法'], label: 'Nice', titles: ["Promenade des Anglais", "Nice", "French Riviera", "Villefranche-sur-Mer"] },
+      { keys: ['rome', '羅馬'], label: 'Rome', titles: ["Colosseum", "Trevi Fountain", "Roman Forum", "St. Peter's Basilica", "Pantheon, Rome"] },
+      { keys: ['milan', '米蘭'], label: 'Milan', titles: ["Milan Cathedral", "Galleria Vittorio Emanuele II", "Milan"] },
+      { keys: ['venice', '威尼斯'], label: 'Venice', titles: ["Grand Canal (Venice)", "Rialto Bridge", "Piazza San Marco", "Venice"] },
+      { keys: ['florence', '佛羅倫斯'], label: 'Florence', titles: ["Ponte Vecchio", "Florence Cathedral", "Florence"] },
+      { keys: ['new york', 'nyc', '紐約'], label: 'New York', titles: ["Manhattan", "Brooklyn Bridge", "Central Park", "Times Square", "Empire State Building"] },
+      { keys: ['los angeles', '洛杉磯'], label: 'Los Angeles', titles: ["Santa Monica Pier", "Griffith Observatory", "Los Angeles", "Hollywood Sign"] },
+      { keys: ['san francisco', '舊金山'], label: 'San Francisco', titles: ["Golden Gate Bridge", "San Francisco", "Alamo Square, San Francisco"] },
+      { keys: ['sydney', '雪梨'], label: 'Sydney', titles: ["Sydney Opera House", "Sydney Harbour Bridge", "Bondi Beach", "Sydney"] },
+      { keys: ['melbourne', '墨爾本'], label: 'Melbourne', titles: ["Great Ocean Road", "Flinders Street railway station", "Melbourne"] },
+      { keys: ['zurich', '蘇黎世', '瑞士'], label: 'Switzerland', titles: ["Lauterbrunnen", "Matterhorn", "Chapel Bridge", "Lake Zurich", "Zurich"] },
+      { keys: ['singapore', '新加坡'], label: 'Singapore', titles: ["Marina Bay Sands", "Gardens by the Bay", "Singapore", "Merlion"] },
+      { keys: ['da nang', '峴港', '會安'], label: 'Da Nang', titles: ["Golden Bridge (Vietnam)", "Hội An", "Dragon Bridge (Da Nang)", "Da Nang"] },
+      { keys: ['hanoi', '河內', '下龍灣'], label: 'Hanoi', titles: ["Hạ Long Bay", "Hoàn Kiếm Lake", "Hanoi"] },
+      { keys: ['ho chi minh', '胡志明'], label: 'Ho Chi Minh City', titles: ["Ho Chi Minh City", "Saigon Notre-Dame Basilica", "Landmark 81"] },
+      { keys: ['taipei', '台北', '九份'], label: 'Taipei', titles: ["Jiufen", "Chiang Kai-shek Memorial Hall", "Taipei", "Taipei 101"] },
+      { keys: ['tainan', '台南'], label: 'Tainan', titles: ["Chihkan Tower", "Anping Old Fort", "Tainan"] },
+      { keys: ['taitung', '台東'], label: 'Taitung', titles: ["Sanxiantai", "Chishang, Taitung", "Taitung County"] },
+      { keys: ['yilan', '宜蘭', '三星'], label: 'Yilan', titles: ["Guishan Island", "Yilan County"] },
+      { keys: ['suzhou', '蘇州', '周莊'], label: 'Suzhou', titles: ["Zhouzhuang", "Humble Administrator's Garden", "Suzhou"] },
+      { keys: ['shanghai', '上海'], label: 'Shanghai', titles: ["The Bund", "Pudong", "Shanghai", "Yu Garden"] },
+      { keys: ['hong kong', '香港'], label: 'Hong Kong', titles: ["Victoria Harbour", "Victoria Peak", "Hong Kong"] },
+      { keys: ['macau', '澳門'], label: 'Macau', titles: ["Macau", "Ruins of Saint Paul's"] },
+      { keys: ['bali', '峇里島'], label: 'Bali', titles: ["Tanah Lot", "Ubud", "Bali"] },
+      { keys: ['prague', '布拉格'], label: 'Prague', titles: ["Charles Bridge", "Prague Castle", "Prague"] },
+      { keys: ['barcelona', '巴塞隆納'], label: 'Barcelona', titles: ["Park Güell", "Barcelona", "Sagrada Família"] },
+      { keys: ['amsterdam', '阿姆斯特丹'], label: 'Amsterdam', titles: ["Canals of Amsterdam", "Amsterdam"] }
+    ];
+
+    const CURATED_COUNTRY_LANDMARKS = {
+      JP: ["Mount Fuji", "Kinkaku-ji", "Sensō-ji", "Tokyo"],
+      TH: ["Wat Arun", "Bangkok", "Grand Palace", "Phi Phi Islands"],
+      KR: ["Gyeongbokgung", "Seoul", "Gwangan Bridge", "Seongsan Ilchulbong"],
+      GB: ["Tower Bridge", "Palace of Westminster", "Edinburgh Castle", "London"],
+      FR: ["Louvre", "Seine", "Mont-Saint-Michel", "Nice"],
+      IT: ["Colosseum", "Grand Canal (Venice)", "Ponte Vecchio", "Amalfi Coast"],
+      US: ["Manhattan", "Golden Gate Bridge", "Grand Canyon", "Central Park"],
+      AU: ["Sydney Opera House", "Great Ocean Road", "Sydney Harbour Bridge"],
+      CH: ["Lauterbrunnen", "Matterhorn", "Chapel Bridge", "Lake Zurich"],
+      SG: ["Marina Bay Sands", "Gardens by the Bay", "Singapore"],
+      VN: ["Hạ Long Bay", "Hội An", "Golden Bridge (Vietnam)"],
+      TW: ["Jiufen", "Sun Moon Lake", "Taroko National Park", "Taipei 101"]
+    };
+
     // =========================================================================
     // 3. COUNTRY PRACTICAL INFO & DEFAULT PACKING TEMPLATE (出國實戰工具組資料)
     // =========================================================================
@@ -5816,6 +5979,386 @@
           return HERO_LANDMARK_META[activeHeroCountry.value.code] || HERO_LANDMARK_META.DEFAULT;
         });
 
+        // ==========================================
+        // HYBRID HD HERO PHOTO ENGINE (方案 B：精選大片 + Wikimedia 自動補抓)
+        // ==========================================
+        const HERO_PHOTO_CACHE_KEY = 'global-trip-hero-photos:v2';
+        const heroPhotoCache = ref({});
+        const failedHeroUrls = ref(new Set());
+        const heroPhotoIndexMap = ref({});
+        const isLoadingHeroPhotos = ref(false);
+        const heroPhotoLoaded = ref(false);
+        const heroImgRef = ref(null);
+        const expandedCommonsKeys = new Set();
+
+        // Restore 7-day persistent photo cache so previously opened trips paint immediately
+        try {
+          const saved = JSON.parse(localStorage.getItem(HERO_PHOTO_CACHE_KEY) || '{}');
+          const nowTs = Date.now();
+          const cleanedCache = {};
+          Object.entries(saved).forEach(([k, v]) => {
+            if (v && Array.isArray(v.photos) && v.photos.length && (nowTs - (v.ts || 0)) < 7 * 86400000) {
+              cleanedCache[k] = v;
+            }
+          });
+          heroPhotoCache.value = cleanedCache;
+        } catch {}
+
+        const saveHeroPhotoCache = () => {
+          try {
+            const entries = Object.entries(heroPhotoCache.value).slice(-40);
+            localStorage.setItem(HERO_PHOTO_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+          } catch {}
+        };
+
+        const cleanDestinationForPhoto = (rawName) => {
+          let s = String(rawName || '').trim();
+          s = s.replace(/[（(【\[][^）)\]】]*[）)\]】]/g, ' ');
+          s = s.replace(/\b(?:19|20)\d{2}\b/g, ' ');
+          s = s.replace(/(?:跨年|慢旅|自由行|之旅|行程|旅行|旅遊|親子|獨旅|賞楓|賞櫻|度假|出差|畢旅|蜜月|五日|六日|七日|四日|三日|二日|一日|天\d*夜|副本|匯入)/g, ' ');
+          s = s.replace(/[\/\\|｜·•—–\-_,，、]+/g, ' ').replace(/\s+/g, ' ').trim();
+          return s || String(rawName || '').trim();
+        };
+
+        const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+        const matchDestinationKey = (queryLower, key) => {
+          const k = key.toLowerCase();
+          if (/^[a-z0-9\s.-]+$/.test(k)) {
+            const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(k)}(?:$|[^a-z0-9])`, 'i');
+            return re.test(queryLower);
+          }
+          return queryLower.includes(k);
+        };
+
+        const findCuratedLandmarkEntry = (rawName) => {
+          const lower = String(rawName || '').toLowerCase();
+          let best = null;
+          let bestScore = -1;
+          for (const entry of CURATED_CITY_LANDMARKS) {
+            for (const key of entry.keys) {
+              const k = key.toLowerCase();
+              if (!matchDestinationKey(lower, k)) continue;
+              const score = (lower === k ? 1000 : 0) + k.length;
+              if (score > bestScore) {
+                bestScore = score;
+                best = entry;
+              }
+            }
+          }
+          return best;
+        };
+
+        const scoreScenicImage = (url, width, height, title = '') => {
+          if (!url || typeof url !== 'string') return -1;
+          const low = `${url} ${title}`.toLowerCase();
+          if (/\.(svg|gif|webm|ogv|pdf|tif|tiff)(\?|$)/i.test(url)) return -1;
+          if (/(?:flag_of|coat_of_arms|locator_map|_map\.|location_map|emblem|seal_of|logo|icon|diagram|chart|signature|blank|stub|map_of|district_map|railway_map|metro_map|plan_de)/i.test(low)) {
+            return -1;
+          }
+          const w = Number(width) || 0;
+          const h = Number(height) || 0;
+          if (w < 400 || h < 240) return -1;
+          const ratio = w / h;
+          if (ratio < 0.65 || ratio > 3.6) return -1;
+          // Prefer horizontal scenic banners (1.2 ~ 2.4) over square/tall shots
+          if (ratio >= 1.2 && ratio <= 2.4) return 2;
+          if (ratio >= 1.0) return 1;
+          return 0;
+        };
+
+        const fetchWikiPageImagesByTitles = async (titles) => {
+          if (!Array.isArray(titles) || !titles.length) return [];
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 6000);
+          try {
+            const url = `https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail&pithumbsize=1280&redirects=1&titles=${encodeURIComponent(titles.join('|'))}&origin=*&format=json`;
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) return [];
+            const data = await res.json();
+            const pages = Object.values(data?.query?.pages || {});
+            const orderMap = new Map(titles.map((t, i) => [t.toLowerCase(), i]));
+            const found = [];
+            pages.forEach(p => {
+              const thumb = p?.thumbnail;
+              if (!thumb?.source) return;
+              const scenicScore = scoreScenicImage(thumb.source, thumb.width, thumb.height, p.title || '');
+              if (scenicScore < 0) return;
+              const order = orderMap.has((p.title || '').toLowerCase()) ? orderMap.get((p.title || '').toLowerCase()) : 99;
+              found.push({
+                url: thumb.source,
+                caption: p.title || '',
+                source: '精選地標',
+                width: thumb.width,
+                height: thumb.height,
+                _scenic: scenicScore,
+                _order: order
+              });
+            });
+            found.sort((a, b) => (b._scenic - a._scenic) || (a._order - b._order));
+            return found;
+          } catch {
+            return [];
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+
+        const fetchWikiSearchPhotos = async (queryText, lang = 'en') => {
+          if (!queryText) return [];
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 6000);
+          try {
+            const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(queryText)}&prop=pageimages&piprop=thumbnail&pithumbsize=1280&gsrlimit=8&origin=*&format=json`;
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) return [];
+            const data = await res.json();
+            const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            const out = [];
+            pages.forEach(p => {
+              const thumb = p?.thumbnail;
+              if (!thumb?.source) return;
+              const scenicScore = scoreScenicImage(thumb.source, thumb.width, thumb.height, p.title || '');
+              if (scenicScore < 0) return;
+              out.push({
+                url: thumb.source,
+                caption: p.title || queryText,
+                source: 'Wikipedia',
+                width: thumb.width,
+                height: thumb.height,
+                _scenic: scenicScore
+              });
+            });
+            out.sort((a, b) => b._scenic - a._scenic);
+            return out;
+          } catch {
+            return [];
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+
+        const fetchWikimediaCommonsPhotos = async (queryText) => {
+          if (!queryText) return [];
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 6500);
+          try {
+            const searchStr = `filetype:bitmap ${queryText}`;
+            const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(searchStr)}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&gsrlimit=14&origin=*&format=json`;
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) return [];
+            const data = await res.json();
+            const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            const out = [];
+            pages.forEach(p => {
+              const info = p?.imageinfo?.[0];
+              if (!info || !/^image\/(jpeg|webp|png)$/i.test(info.mime || '')) return;
+              const imgUrl = info.thumburl || info.url;
+              const w = info.thumbwidth || info.width;
+              const h = info.thumbheight || info.height;
+              const cleanTitle = String(p.title || '').replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/_/g, ' ');
+              const scenicScore = scoreScenicImage(imgUrl, w, h, cleanTitle);
+              if (scenicScore < 1) return;
+              out.push({
+                url: imgUrl,
+                caption: cleanTitle.slice(0, 42),
+                source: 'Wikimedia',
+                width: w,
+                height: h,
+                _scenic: scenicScore
+              });
+            });
+            out.sort((a, b) => b._scenic - a._scenic);
+            return out;
+          } catch {
+            return [];
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+
+        const dedupePhotos = (list) => {
+          const seen = new Set();
+          const out = [];
+          for (const item of list) {
+            if (!item?.url || seen.has(item.url)) continue;
+            seen.add(item.url);
+            out.push(item);
+          }
+          return out;
+        };
+
+        const heroPhotoQueryKey = computed(() => {
+          const name = activeHeroCountry.value.name || '';
+          const code = activeHeroCountry.value.code || 'DEFAULT';
+          const curated = findCuratedLandmarkEntry(name);
+          if (curated) return `city:${curated.label.toLowerCase()}`;
+          const clean = cleanDestinationForPhoto(name).toLowerCase();
+          return `auto:${code}:${clean || 'default'}`;
+        });
+
+        const loadHeroPhotosForCurrent = async (forceCommonsMore = false) => {
+          const name = activeHeroCountry.value.name || '';
+          const code = activeHeroCountry.value.code || 'DEFAULT';
+          const key = heroPhotoQueryKey.value;
+          const existing = heroPhotoCache.value[key]?.photos || [];
+
+          if (!forceCommonsMore && existing.length > 0) return;
+
+          isLoadingHeroPhotos.value = true;
+          try {
+            const curated = findCuratedLandmarkEntry(name);
+            let collected = [...existing];
+
+            if (!forceCommonsMore && curated) {
+              // Tier 1: Fast batched curated landmark photos
+              const curatedPhotos = await fetchWikiPageImagesByTitles(curated.titles);
+              collected = dedupePhotos([...collected, ...curatedPhotos]);
+            }
+
+            if (forceCommonsMore || collected.length < 2) {
+              // Tier 2: Auto-fetch worldwide photos from Wikipedia + Wikimedia Commons
+              const cleanName = curated ? curated.label : cleanDestinationForPhoto(name);
+              const enToken = (cleanName.match(/[A-Za-z][A-Za-z\s.-]{1,}/)?.[0] || '').trim();
+              const hasCjk = /[\u4e00-\u9fff]/.test(cleanName);
+              const primarySearch = enToken || cleanName;
+
+              const tasks = [fetchWikimediaCommonsPhotos(primarySearch)];
+              if (!curated) {
+                tasks.push(fetchWikiSearchPhotos(primarySearch, 'en'));
+                if (hasCjk) tasks.push(fetchWikiSearchPhotos(cleanName, 'zh'));
+              }
+              const batchResults = await Promise.all(tasks);
+              batchResults.forEach(arr => { collected = dedupePhotos([...collected, ...arr]); });
+              if (forceCommonsMore) expandedCommonsKeys.add(key);
+            }
+
+            // Tier 3: Country landmark fallback if city is obscure
+            if (collected.length === 0 && CURATED_COUNTRY_LANDMARKS[code]) {
+              const countryPhotos = await fetchWikiPageImagesByTitles(CURATED_COUNTRY_LANDMARKS[code]);
+              collected = dedupePhotos([...collected, ...countryPhotos]);
+            }
+
+            if (collected.length > 0) {
+              heroPhotoCache.value = {
+                ...heroPhotoCache.value,
+                [key]: { photos: collected.slice(0, 12), ts: Date.now() }
+              };
+              saveHeroPhotoCache();
+            }
+          } finally {
+            isLoadingHeroPhotos.value = false;
+          }
+        };
+
+        const heroVisualMode = computed(() => {
+          if (activeTab.value === 'home' && detectedPreview.value) return 'photo';
+          return activeTrip.value?.heroVisualMode === 'svg' ? 'svg' : 'photo';
+        });
+
+        const activeHeroPhotoPool = computed(() => {
+          const key = heroPhotoQueryKey.value;
+          const cached = heroPhotoCache.value[key]?.photos || [];
+          const customUrl = (activeTab.value === 'home' && !detectedPreview.value)
+            ? (activeTrip.value?.heroPhotoUrl || '').trim()
+            : '';
+
+          let pool = [...cached];
+          if (customUrl && !pool.some(p => p.url === customUrl)) {
+            pool.unshift({
+              url: customUrl,
+              caption: activeTrip.value?.heroPhotoCaption || activeHeroCountry.value.name,
+              source: '自訂封面'
+            });
+          }
+          return pool.filter(p => p?.url && !failedHeroUrls.value.has(p.url));
+        });
+
+        const activeHeroPhotoDisplayIndex = computed(() => {
+          const pool = activeHeroPhotoPool.value;
+          if (!pool.length) return 0;
+          const isPreview = activeTab.value === 'home' && Boolean(detectedPreview.value);
+          if (!isPreview && activeTrip.value?.heroPhotoUrl) {
+            const pinnedIdx = pool.findIndex(p => p.url === activeTrip.value.heroPhotoUrl);
+            if (pinnedIdx !== -1) return pinnedIdx;
+          }
+          const idx = heroPhotoIndexMap.value[heroPhotoQueryKey.value] || 0;
+          return idx % pool.length;
+        });
+
+        const displayedHeroPhoto = computed(() => {
+          const pool = activeHeroPhotoPool.value;
+          if (!pool.length) return null;
+          return pool[activeHeroPhotoDisplayIndex.value] || pool[0];
+        });
+
+        const showRealHeroPhoto = computed(() => {
+          return heroVisualMode.value !== 'svg' && Boolean(displayedHeroPhoto.value?.url);
+        });
+
+        watch(displayedHeroPhoto, (nextP, prevP) => {
+          if (nextP?.url !== prevP?.url) {
+            heroPhotoLoaded.value = false;
+            nextTick(() => {
+              if (heroImgRef.value?.complete && heroImgRef.value?.naturalWidth > 0) {
+                heroPhotoLoaded.value = true;
+              }
+            });
+          }
+        });
+
+        watch(heroPhotoQueryKey, () => {
+          loadHeroPhotosForCurrent(false);
+        }, { immediate: true });
+
+        const onHeroPhotoError = () => {
+          const badUrl = displayedHeroPhoto.value?.url;
+          if (!badUrl) return;
+          const nextSet = new Set(failedHeroUrls.value);
+          nextSet.add(badUrl);
+          failedHeroUrls.value = nextSet;
+          if (activeTrip.value && activeTrip.value.heroPhotoUrl === badUrl) {
+            activeTrip.value.heroPhotoUrl = '';
+            activeTrip.value.heroPhotoCaption = '';
+          }
+        };
+
+        const cycleHeroPhoto = async () => {
+          const key = heroPhotoQueryKey.value;
+          if (!expandedCommonsKeys.has(key) && activeHeroPhotoPool.value.length <= 4) {
+            await loadHeroPhotosForCurrent(true);
+          }
+          const pool = activeHeroPhotoPool.value;
+          if (!pool.length) {
+            showToast('目前無法載入實景照，已改顯示極簡插畫', 'fa-solid fa-circle-info');
+            return;
+          }
+          const nextIdx = (activeHeroPhotoDisplayIndex.value + 1) % pool.length;
+          heroPhotoIndexMap.value = { ...heroPhotoIndexMap.value, [key]: nextIdx };
+          const chosen = pool[nextIdx];
+
+          if (activeTrip.value && !(activeTab.value === 'home' && detectedPreview.value)) {
+            activeTrip.value.heroVisualMode = 'photo';
+            activeTrip.value.heroPhotoUrl = chosen.url;
+            activeTrip.value.heroPhotoCaption = chosen.caption || '';
+            await persistActiveTrip();
+          }
+          showToast(`已切換實景封面 (${nextIdx + 1}/${pool.length})`, 'fa-regular fa-image');
+        };
+
+        const toggleHeroVisualMode = async () => {
+          if (!activeTrip.value) return;
+          const nextMode = heroVisualMode.value === 'svg' ? 'photo' : 'svg';
+          activeTrip.value.heroVisualMode = nextMode;
+          if (nextMode === 'photo') {
+            loadHeroPhotosForCurrent(false);
+            showToast('已切換為高清實景封面', 'fa-regular fa-image');
+          } else {
+            showToast('已切換為極簡地標插畫', 'fa-solid fa-pen-nib');
+          }
+          await persistActiveTrip();
+        };
+
         const themeCssVars = computed(() => {
           const t = activeTheme.value;
           return {
@@ -5968,16 +6511,7 @@
           return Number(rate).toFixed(rate < 1 ? 2 : 1) + 'NT';
         };
 
-        const escapeRegExp = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-        const matchDestinationKey = (queryLower, key) => {
-          const k = key.toLowerCase();
-          if (/^[a-z0-9\s.-]+$/.test(k)) {
-            const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(k)}(?:$|[^a-z0-9])`, 'i');
-            return re.test(queryLower);
-          }
-          return queryLower.includes(k);
-        };
 
         const findBestCityOverride = (queryLower) => {
           let best = null;
@@ -6249,6 +6783,9 @@
               archived: false,
               budgetAmount: null,
               budgetCurrency: 'TWD',
+              heroVisualMode: 'photo',
+              heroPhotoUrl: '',
+              heroPhotoCaption: '',
               updatedAt: Date.now()
             };
 
@@ -6351,7 +6888,7 @@
         };
 
         const tripEditModal = ref({ open: false, tripId: null });
-        const tripEditForm = ref({ destinationName: '', startDate: getTodayIsoDate(), themeKey: 'slow_default', archived: false });
+        const tripEditForm = ref({ destinationName: '', startDate: getTodayIsoDate(), themeKey: 'slow_default', heroPhotoUrl: '', archived: false });
 
         const openTripEditModal = (trip) => {
           if (!trip) return;
@@ -6360,6 +6897,7 @@
             destinationName: trip.destinationName || '',
             startDate: trip.startDate || getTodayIsoDate(),
             themeKey: COUNTRY_THEMES[trip.themeKey] ? trip.themeKey : 'slow_default',
+            heroPhotoUrl: trip.heroPhotoUrl || '',
             archived: Boolean(trip.archived)
           };
         };
@@ -6373,9 +6911,15 @@
             return;
           }
           const wasArchived = Boolean(target.archived);
+          const cleanPhotoUrl = (tripEditForm.value.heroPhotoUrl || '').trim();
           target.destinationName = cleanName;
           target.themeKey = COUNTRY_THEMES[tripEditForm.value.themeKey] ? tripEditForm.value.themeKey : target.themeKey;
           target.archived = Boolean(tripEditForm.value.archived);
+          if (cleanPhotoUrl !== (target.heroPhotoUrl || '')) {
+            target.heroPhotoUrl = cleanPhotoUrl;
+            target.heroPhotoCaption = cleanPhotoUrl ? cleanName : '';
+            if (cleanPhotoUrl) target.heroVisualMode = 'photo';
+          }
 
           if (tripEditForm.value.startDate && /^\d{4}-\d{2}-\d{2}$/.test(tripEditForm.value.startDate)) {
             target.startDate = tripEditForm.value.startDate;
@@ -9362,7 +9906,7 @@
             : (activeTrip.value ? [activeTrip.value] : []);
           return {
             app: 'global-trip-planner',
-            schemaVersion: 9,
+            schemaVersion: 11,
             exportedAt: new Date().toISOString(),
             roomId: currentRoomId.value,
             scope,
@@ -9473,6 +10017,9 @@
             archived: Boolean(raw.archived),
             budgetAmount: Number.isFinite(Number(raw.budgetAmount)) && Number(raw.budgetAmount) > 0 ? Number(raw.budgetAmount) : null,
             budgetCurrency: raw.budgetCurrency || 'TWD',
+            heroVisualMode: raw.heroVisualMode === 'svg' ? 'svg' : 'photo',
+            heroPhotoUrl: typeof raw.heroPhotoUrl === 'string' ? raw.heroPhotoUrl.trim() : '',
+            heroPhotoCaption: typeof raw.heroPhotoCaption === 'string' ? raw.heroPhotoCaption.trim() : '',
             updatedAt: Date.now() + idx
           };
         };
@@ -9658,6 +10205,17 @@
           activeTheme,
           activeHeroCountry,
           activeHeroMeta,
+          heroVisualMode,
+          activeHeroPhotoPool,
+          activeHeroPhotoDisplayIndex,
+          displayedHeroPhoto,
+          showRealHeroPhoto,
+          heroPhotoLoaded,
+          heroImgRef,
+          isLoadingHeroPhotos,
+          onHeroPhotoError,
+          cycleHeroPhoto,
+          toggleHeroVisualMode,
           themeCssVars,
           getThemeByKey,
           selectedDay,
