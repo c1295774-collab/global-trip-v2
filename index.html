@@ -32,6 +32,9 @@
   <!-- Leaflet.js 1.9.4 Script -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
+  <!-- SortableJS 1.15.6 (Touch-friendly Drag-and-Drop Reordering for iOS & Desktop) -->
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+
   <style>
     /* Base App Styling */
     html, body {
@@ -343,6 +346,24 @@
     .leaflet-popup-content {
       margin: 10px 12px !important;
       min-width: 190px;
+    }
+
+    /* Drag-and-Drop Itinerary Reordering (SortableJS + iOS Touch Safe) */
+    .drag-handle {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+    .sortable-ghost {
+      opacity: 0.35 !important;
+      transform: scale(0.985);
+    }
+    .sortable-chosen .card-theme {
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16) !important;
     }
 
     /* Show-to-Driver Fullscreen Big Card Rotation */
@@ -1382,18 +1403,29 @@
         <!-- LEFT PANE (Mobile Full / Desktop 45%): Controls + Collapsible Overview + Timeline -->
         <div class="flex-1 lg:flex-none lg:w-[46%] xl:w-[44%] flex flex-col overflow-hidden relative min-w-0">
 
-          <!-- Top Utility Bar: Translator + Collapsible Trip Overview Toggle -->
-          <div class="shrink-0 px-4 pt-2.5 pb-1 flex items-center gap-2">
+          <!-- Top Utility Bar: AI Assistant / Smart Paste + Translator + Overview + Print -->
+          <div class="shrink-0 px-4 pt-2.5 pb-1 flex items-center gap-1.5">
+            <button
+              type="button"
+              @click="openAssistantModal('paste')"
+              class="shrink-0 btn-theme-primary rounded-2xl px-3 py-2 flex items-center gap-1.5 shadow-sm active:scale-95 transition text-[11px] font-bold"
+              title="智慧貼上行程或使用 Gemini AI 小助手規劃與匯入"
+            >
+              <i class="fa-solid fa-wand-magic-sparkles text-xs" :style="{ color: activeTheme.accentLight }"></i>
+              <span class="hidden sm:inline">AI / 智慧貼上</span>
+              <span class="sm:hidden">AI助手</span>
+            </button>
+
             <button
               @click="openTranslatorModal()"
-              class="flex-1 min-w-0 card-theme border rounded-2xl px-3 py-2 flex items-center justify-between gap-2 shadow-sm active:scale-[0.99] transition"
+              class="flex-1 min-w-0 card-theme border rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 shadow-sm active:scale-[0.99] transition"
             >
-              <div class="flex items-center gap-2 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
                 <span class="w-6 h-6 rounded-lg bg-theme-soft text-theme-primary flex items-center justify-center text-xs shrink-0">
                   <i class="fa-solid fa-comments"></i>
                 </span>
                 <span class="text-[11px] font-bold text-slate-700 truncate">
-                  {{ activeTrip.langShort }}翻譯 ({{ activeTrip.phrases[0]?.local || '點擊開啟' }})
+                  {{ activeTrip.langShort }}翻譯
                 </span>
               </div>
               <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 shrink-0"></i>
@@ -1561,13 +1593,16 @@
             </button>
           </div>
 
-          <!-- Daily Route Distance Summary Pill (When >= 2 geocoded stops) -->
-          <div v-if="currentDayTotalDistanceText" class="shrink-0 px-4 pb-1.5 flex items-center justify-between text-[11px]">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-slate-200/80 text-slate-600 font-semibold shadow-sm">
+          <!-- Daily Route Distance & Drag-Reorder Hint Bar -->
+          <div v-if="currentDayTotalDistanceText || currentDayItems.length >= 2" class="shrink-0 px-4 pb-1.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+            <span v-if="currentDayTotalDistanceText" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-slate-200/80 text-slate-600 font-semibold shadow-sm">
               <i class="fa-solid fa-route text-[10px]" :style="{ color: activeTheme.primary }"></i>
               <span>Day {{ selectedDay }} 動線總計：直線約 {{ currentDayTotalDistanceText }}</span>
             </span>
-            <span class="hidden lg:inline text-[10px] text-slate-400 font-medium">點擊卡片即時連動右側地圖</span>
+            <span v-if="currentDayItems.length >= 2" class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium">
+              <i class="fa-solid fa-grip-vertical text-[9px]"></i>
+              <span>拖拉左側把手可調整順序（時間自動對調）</span>
+            </span>
           </div>
 
           <!-- Timeline List -->
@@ -1583,9 +1618,18 @@
               <p class="text-xs text-slate-400 mt-1 mb-4">
                 點擊下方按鈕新增 {{ activeTrip.destinationName }} 景點，系統會自動定位座標與抓取當地氣溫！
               </p>
-              <div class="flex items-center gap-2.5">
+              <div class="flex items-center flex-wrap justify-center gap-2">
                 <button @click="openItineraryModal()" class="btn-theme-primary px-4 py-2.5 rounded-xl text-xs font-semibold active:scale-95 transition">
                   + 新增行程
+                </button>
+                <button
+                  type="button"
+                  @click="openAssistantModal('paste')"
+                  class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border text-xs font-bold active:scale-95 transition flex items-center gap-1.5 shadow-sm"
+                  :style="{ borderColor: activeTheme.primaryBorder, color: activeTheme.primary }"
+                >
+                  <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                  <span>智慧貼上匯入</span>
                 </button>
                 <button
                   v-if="activeTrip.days.length > 1"
@@ -1598,43 +1642,58 @@
               </div>
             </div>
 
-            <!-- Timeline Cards + Adjacent Distance Connectors -->
+            <!-- Timeline Cards + Adjacent Distance Connectors (SortableJS Drag-Reorder Enabled) -->
             <div v-else class="relative pl-5">
               <!-- Vertical Timeline Line -->
-              <div class="absolute left-[7px] top-4 bottom-4 w-[2px] bg-slate-300/60 rounded-full"></div>
+              <div class="absolute left-[7px] top-4 bottom-4 w-[2px] bg-slate-300/60 rounded-full pointer-events-none"></div>
 
-              <template v-for="(item, idx) in currentDayItems" :key="item.id">
+              <div
+                ref="timelineListRef"
+                :key="'tl-' + activeTripId + '-' + selectedDay + '-' + timelineSortVersion"
+              >
                 <div
-                  :id="'itinerary-card-' + item.id"
-                  class="relative group"
+                  v-for="(item, idx) in currentDayItems"
+                  :key="item.id"
+                  :data-item-id="item.id"
+                  class="timeline-sort-item relative group"
                   :class="idx > 0 && !getLegInfo(currentDayItems[idx - 1], item) ? 'mt-3.5' : ''"
                 >
-                  <!-- Timeline Number Dot -->
-                  <div
-                    class="absolute -left-[22px] top-4 w-5 h-5 rounded-full border-2 border-white shadow-sm z-10 flex items-center justify-center text-[10px] font-bold text-white transition-transform"
-                    :class="selectedMapItemId === item.id ? 'scale-125' : ''"
-                    :style="{ backgroundColor: categoryConfig[item.category]?.dot || activeTheme.primary }"
-                  >
-                    {{ idx + 1 }}
-                  </div>
+                  <div :id="'itinerary-card-' + item.id" class="relative">
+                    <!-- Timeline Number Dot -->
+                    <div
+                      class="absolute -left-[22px] top-4 w-5 h-5 rounded-full border-2 border-white shadow-sm z-10 flex items-center justify-center text-[10px] font-bold text-white transition-transform"
+                      :class="selectedMapItemId === item.id ? 'scale-125' : ''"
+                      :style="{ backgroundColor: categoryConfig[item.category]?.dot || activeTheme.primary }"
+                    >
+                      {{ idx + 1 }}
+                    </div>
 
-                  <!-- Itinerary Card -->
-                  <div
-                    @click="onItineraryCardClick(item)"
-                    class="card-theme rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] border transition hover:shadow-md"
-                    :class="isDesktopSplit ? 'cursor-pointer' : ''"
-                    :style="selectedMapItemId === item.id
-                      ? { borderColor: activeTheme.primary, boxShadow: `0 0 0 2px ${activeTheme.primary}30` }
-                      : {}"
-                  >
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <span
-                          class="text-xs font-bold px-2.5 py-1 rounded-lg tracking-wide"
-                          :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary }"
-                        >
-                          {{ item.time }}
-                        </span>
+                    <!-- Itinerary Card -->
+                    <div
+                      @click="onItineraryCardClick(item)"
+                      class="card-theme rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] border transition hover:shadow-md"
+                      :class="isDesktopSplit ? 'cursor-pointer' : ''"
+                      :style="selectedMapItemId === item.id
+                        ? { borderColor: activeTheme.primary, boxShadow: `0 0 0 2px ${activeTheme.primary}30` }
+                        : {}"
+                    >
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            v-if="currentDayItems.length > 1"
+                            type="button"
+                            @click.stop
+                            class="drag-handle w-6 h-7 -ml-1 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition shrink-0"
+                            title="按住上下拖拉調整行程順序"
+                          >
+                            <i class="fa-solid fa-grip-vertical text-xs"></i>
+                          </button>
+                          <span
+                            class="text-xs font-bold px-2.5 py-1 rounded-lg tracking-wide"
+                            :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary }"
+                          >
+                            {{ item.time }}
+                          </span>
                         <span :class="categoryConfig[item.category]?.badge || 'bg-slate-100 text-slate-600'" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1">
                           <i :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-[10px]"></i>
                           {{ item.category }}
@@ -1674,6 +1733,36 @@
 
                     <h3 class="text-[15px] font-bold text-slate-800 mt-2.5 leading-snug">{{ item.title }}</h3>
                     <p v-if="item.note" class="text-xs text-slate-500 mt-1 leading-relaxed">{{ item.note }}</p>
+
+                    <!-- Quick-Open Per-Companion Vouchers & Booking Codes -->
+                    <div v-if="getRecordTickets(item, false).length > 0" class="mt-2 flex flex-wrap items-center gap-1.5" @click.stop>
+                      <template v-for="(tk, tkIdx) in getRecordTickets(item, false)" :key="'it-tk-' + item.id + '-' + tkIdx">
+                        <a
+                          v-if="tk.url"
+                          :href="tk.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 text-emerald-800 text-[11px] font-bold transition active:scale-95 shadow-[0_1px_3px_rgba(16,185,129,0.08)]"
+                          :title="`${tk.owner} 的${getVoucherMeta(tk.url).label}`"
+                        >
+                          <i :class="getVoucherMeta(tk.url).icon" class="text-[10px] text-emerald-600"></i>
+                          <span v-if="tk.owner && tk.owner !== '共用'" class="px-1.5 py-0.2 rounded-md bg-white text-emerald-700 text-[10px] border border-emerald-200/70">{{ tk.owner }}</span>
+                          <span>{{ tk.owner && tk.owner !== '共用' ? getVoucherMeta(tk.url).shortLabel : '開啟' + getVoucherMeta(tk.url).label }}</span>
+                          <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-65"></i>
+                        </a>
+                        <button
+                          v-if="tk.pnr"
+                          type="button"
+                          @click="copyPlainText(tk.pnr, `已複製${tk.owner && tk.owner !== '共用' ? '「' + tk.owner + '」的' : ''}預約／票號：${tk.pnr}`)"
+                          class="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-800 text-[10px] font-mono font-bold transition active:scale-95"
+                          title="點擊複製預約碼／票號"
+                        >
+                          <span v-if="tk.owner && tk.owner !== '共用'" class="font-sans text-amber-700">{{ tk.owner }}</span>
+                          <span>{{ tk.pnr }}</span>
+                          <i class="fa-regular fa-copy text-[9px] opacity-75"></i>
+                        </button>
+                      </template>
+                    </div>
 
                     <!-- Local Weather Info Strip (Auto-Fetched via Open-Meteo) -->
                     <div class="mt-2.5">
@@ -1760,9 +1849,9 @@
                       </div>
                     </div>
                   </div>
-                </div>
+                  </div>
 
-                <!-- Adjacent Route Leg Distance Connector -->
+                  <!-- Adjacent Route Leg Distance Connector -->
                 <div
                   v-if="idx < currentDayItems.length - 1 && getLegInfo(item, currentDayItems[idx + 1])"
                   class="relative my-2 pl-1 flex items-center justify-between gap-2"
@@ -1795,7 +1884,8 @@
                     <span>查兩站路線</span>
                   </a>
                 </div>
-              </template>
+              </div>
+              </div>
             </div>
           </div>
 
@@ -2894,6 +2984,81 @@
                 <textarea v-model="itineraryForm.note" rows="2" placeholder="必吃餐點、交通方式或預約提醒..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none resize-none"></textarea>
               </div>
 
+              <!-- Multi-Companion Tickets / Vouchers Editor -->
+              <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/35 p-3 space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-ticket text-[11px] text-emerald-600"></i>
+                    <span>旅伴憑證 / 票券夾（可掛多人各自票券）</span>
+                  </label>
+                  <button
+                    type="button"
+                    @click="addAllCompanionTicketRows('itinerary')"
+                    class="text-[10px] font-bold px-2 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200/80 transition active:scale-95"
+                    title="依旅伴名單一次建立每人一列"
+                  >
+                    + 全部旅伴
+                  </button>
+                </div>
+
+                <!-- Quick Add Companion Chips -->
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    v-for="ownerOpt in ticketOwnerOptions"
+                    :key="'it-add-own-' + ownerOpt"
+                    @click="addTicketRow('itinerary', ownerOpt)"
+                    class="px-2.5 py-1 rounded-full bg-white hover:bg-emerald-50 border border-slate-200/90 text-[10px] font-bold text-slate-700 transition active:scale-95 flex items-center gap-1"
+                  >
+                    <i class="fa-solid fa-plus text-[8px] text-emerald-600"></i>
+                    <span>{{ ownerOpt }}</span>
+                  </button>
+                </div>
+
+                <div v-if="!itineraryForm.tickets || itineraryForm.tickets.length === 0" class="text-[11px] text-slate-400 bg-white/80 rounded-xl px-3 py-2 border border-dashed border-slate-200">
+                  點上方人名即可幫每位旅伴掛上各自的 Klook / KKday / 雲端票券連結與預約碼
+                </div>
+
+                <div v-else class="space-y-2">
+                  <div
+                    v-for="(tk, idx) in itineraryForm.tickets"
+                    :key="tk.id || idx"
+                    class="bg-white rounded-xl p-2.5 border border-slate-200/80 space-y-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+                  >
+                    <div class="flex items-center gap-1.5">
+                      <select
+                        v-model="tk.owner"
+                        class="ios-select ios-select-compact w-24 shrink-0 bg-slate-50 border border-slate-200 rounded-lg px-2 text-xs font-bold text-slate-800 focus:outline-none"
+                      >
+                        <option v-for="opt in getRowOwnerChoices(tk.owner)" :key="'it-ro-' + opt" :value="opt">{{ opt }}</option>
+                      </select>
+                      <input
+                        v-model="tk.pnr"
+                        @change="onItineraryVoucherChange"
+                        type="text"
+                        placeholder="預約碼 / 票號（選填）"
+                        class="flex-1 h-[38px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs font-mono text-slate-800 focus:outline-none focus:bg-white"
+                      />
+                      <button
+                        type="button"
+                        @click="removeTicketRow('itinerary', idx)"
+                        class="w-7 h-7 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center shrink-0 transition"
+                        title="移除這張票券"
+                      >
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                      </button>
+                    </div>
+                    <input
+                      v-model="tk.url"
+                      @change="onItineraryVoucherChange"
+                      type="url"
+                      placeholder="貼上票券憑證網址（Klook・KKday・Google Drive PDF）"
+                      class="w-full h-[36px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-[11.5px] text-slate-700 focus:outline-none focus:bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <!-- Precision Coordinate Toolkit: Google Maps URL Paste + Mini-Map Pin Picker -->
               <div class="rounded-2xl border border-slate-200/90 bg-[#FAF9F6] p-3 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
@@ -3567,6 +3732,70 @@
               <!-- SUB-TAB 1: 航班與住宿檔案夾          -->
               <!-- =================================== -->
               <template v-if="toolboxModal.tab === 'bookings'">
+                <!-- CENTRAL VOUCHER QUICK-OPEN FOLDER (本趟憑證快開夾 · 支援依旅伴篩選) -->
+                <section v-if="allTripVouchers.length > 0" class="bg-white rounded-2xl p-3.5 border border-emerald-200/80 shadow-sm space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                      <i class="fa-solid fa-folder-open text-emerald-600"></i>
+                      <span>本趟憑證 / 票券快開夾 ({{ filteredTripVouchers.length }})</span>
+                    </h4>
+                    <span class="text-[10px] text-emerald-600 font-semibold">點人名只看自己的票</span>
+                  </div>
+
+                  <!-- Companion Filter Pills -->
+                  <div v-if="voucherFilterOwners.length > 1" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button
+                      type="button"
+                      @click="voucherFilterOwner = '全部'"
+                      :class="voucherFilterOwner === '全部' ? 'bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                      class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition active:scale-95"
+                    >
+                      全部
+                    </button>
+                    <button
+                      type="button"
+                      v-for="own in voucherFilterOwners"
+                      :key="'vf-' + own"
+                      @click="voucherFilterOwner = own"
+                      :class="voucherFilterOwner === own ? 'bg-emerald-700 text-white shadow-sm' : 'bg-emerald-50 text-emerald-800 border border-emerald-200/70 hover:bg-emerald-100'"
+                      class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition active:scale-95"
+                    >
+                      {{ own }}
+                    </button>
+                  </div>
+
+                  <div class="flex flex-wrap gap-1.5">
+                    <template v-for="v in filteredTripVouchers" :key="v.key">
+                      <a
+                        v-if="v.url"
+                        :href="v.url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-900 text-[11px] font-bold transition active:scale-95 max-w-full"
+                      >
+                        <i :class="v.icon" class="text-[10px] text-emerald-600 shrink-0"></i>
+                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-white text-emerald-700 shrink-0">{{ v.badge }}</span>
+                        <span v-if="v.owner && v.owner !== '共用'" class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-600 text-white shrink-0">{{ v.owner }}</span>
+                        <span class="truncate max-w-[155px]">{{ v.title }}</span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 shrink-0"></i>
+                      </a>
+                      <button
+                        v-else-if="v.pnr"
+                        type="button"
+                        @click="copyPlainText(v.pnr, `已複製「${v.owner || '共用'}」的訂位碼：${v.pnr}`)"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-[11px] font-bold transition active:scale-95 max-w-full"
+                      >
+                        <i :class="v.icon" class="text-[10px] text-amber-600 shrink-0"></i>
+                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-white text-amber-700 shrink-0">{{ v.badge }}</span>
+                        <span v-if="v.owner && v.owner !== '共用'" class="text-[9px] px-1.5 py-0.2 rounded bg-amber-600 text-white shrink-0">{{ v.owner }}</span>
+                        <span class="truncate max-w-[115px]">{{ v.title }}</span>
+                        <span class="font-mono text-[10px] bg-white/90 px-1.5 py-0.2 rounded border border-amber-200/70 shrink-0">{{ v.pnr }}</span>
+                        <i class="fa-regular fa-copy text-[9px] opacity-70 shrink-0"></i>
+                      </button>
+                    </template>
+                  </div>
+                </section>
+
                 <!-- FLIGHTS SECTION -->
                 <section class="space-y-2.5">
                   <div class="flex items-center justify-between">
@@ -3610,11 +3839,10 @@
                         <input v-model="flightForm.date" type="date" class="ios-date-compact w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 font-semibold text-slate-800" />
                       </div>
                       <div class="min-w-0">
-                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">訂位代號 PNR</label>
-                        <input v-model="flightForm.pnr" type="text" placeholder="選填" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[13px] font-mono uppercase" />
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">航空公司</label>
+                        <input v-model="flightForm.airline" type="text" placeholder="如 中華航空、星宇航空" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[13px]" />
                       </div>
                     </div>
-                    <input v-model="flightForm.airline" type="text" placeholder="航空公司 (如 中華航空、星宇航空)" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px]" />
                     <div class="grid grid-cols-2 gap-2">
                       <div class="min-w-0 bg-slate-50 rounded-xl p-2 border border-slate-200/80 space-y-1.5">
                         <div class="text-[10px] font-bold text-slate-400">出發機場 / 時間</div>
@@ -3628,6 +3856,77 @@
                       </div>
                     </div>
                     <input v-model="flightForm.note" type="text" placeholder="行李額度、座位號或報到提醒 (選填)" class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-[13px]" />
+
+                    <!-- Multi-Companion Flight PNR & E-Ticket Section -->
+                    <div class="rounded-xl border border-amber-200/80 bg-amber-50/35 p-2.5 space-y-2">
+                      <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1">
+                          <i class="fa-solid fa-ticket text-[10px] text-amber-600"></i>
+                          <span>各旅伴訂位代號 PNR ＆ 電子機票</span>
+                        </span>
+                        <button
+                          type="button"
+                          @click="addAllCompanionTicketRows('flight')"
+                          class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200/80 transition active:scale-95"
+                        >
+                          + 全部旅伴
+                        </button>
+                      </div>
+
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          v-for="ownerOpt in ticketOwnerOptions"
+                          :key="'fl-add-own-' + ownerOpt"
+                          @click="addTicketRow('flight', ownerOpt)"
+                          class="px-2 py-0.5 rounded-full bg-white hover:bg-amber-50 border border-slate-200/90 text-[10px] font-bold text-slate-700 transition active:scale-95 flex items-center gap-1"
+                        >
+                          <i class="fa-solid fa-plus text-[8px] text-amber-600"></i>
+                          <span>{{ ownerOpt }}</span>
+                        </button>
+                      </div>
+
+                      <div v-if="!flightForm.tickets || flightForm.tickets.length === 0" class="text-[10.5px] text-slate-400 bg-white/80 rounded-lg px-2.5 py-2 border border-dashed border-slate-200">
+                        點上方人名即可分別填入你與夥伴的 PNR 與電子機票／.pkpass 連結
+                      </div>
+
+                      <div v-else class="space-y-2">
+                        <div
+                          v-for="(tk, idx) in flightForm.tickets"
+                          :key="tk.id || idx"
+                          class="bg-white rounded-xl p-2 border border-slate-200/80 space-y-1.5"
+                        >
+                          <div class="flex items-center gap-1.5">
+                            <select
+                              v-model="tk.owner"
+                              class="ios-select ios-select-compact w-24 shrink-0 bg-slate-50 border border-slate-200 rounded-lg px-2 text-xs font-bold text-slate-800 focus:outline-none"
+                            >
+                              <option v-for="opt in getRowOwnerChoices(tk.owner)" :key="'fl-ro-' + opt" :value="opt">{{ opt }}</option>
+                            </select>
+                            <input
+                              v-model="tk.pnr"
+                              type="text"
+                              placeholder="訂位代號 PNR"
+                              class="flex-1 h-[38px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:bg-white"
+                            />
+                            <button
+                              type="button"
+                              @click="removeTicketRow('flight', idx)"
+                              class="w-7 h-7 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center shrink-0 transition"
+                              title="移除此人機票"
+                            >
+                              <i class="fa-solid fa-xmark text-xs"></i>
+                            </button>
+                          </div>
+                          <input
+                            v-model="tk.url"
+                            type="url"
+                            placeholder="電子機票 / 登機證 / .pkpass 連結（選填）"
+                            class="w-full h-[36px] bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-[11.5px] text-slate-700 focus:outline-none focus:bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
                     <button type="submit" class="btn-theme-primary w-full py-2.5 rounded-xl text-xs font-bold active:scale-[0.98] transition">
                       {{ flightEditId ? '儲存航班變更' : '加入航班檔案夾' }}
                     </button>
@@ -3678,18 +3977,43 @@
                       </div>
                     </div>
 
-                    <div class="flex items-center justify-between gap-2 flex-wrap">
-                      <button
-                        v-if="fl.pnr"
-                        type="button"
-                        @click="copyPlainText(fl.pnr, '已複製訂位代號：' + fl.pnr)"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-800 text-[11px] font-mono font-bold transition active:scale-95"
+                    <!-- Per-Companion Flight Tickets & PNRs -->
+                    <div v-if="getRecordTickets(fl, true).length > 0" class="space-y-1.5">
+                      <div
+                        v-for="(tk, tIdx) in getRecordTickets(fl, true)"
+                        :key="'fl-tk-' + fl.id + '-' + tIdx"
+                        class="flex items-center justify-between gap-2 flex-wrap bg-slate-50/90 rounded-xl px-2.5 py-1.5 border border-slate-200/60"
                       >
-                        <span>PNR: {{ fl.pnr }}</span>
-                        <i class="fa-regular fa-copy text-[10px]"></i>
-                      </button>
-                      <span v-if="fl.note" class="text-[11px] text-slate-500">{{ fl.note }}</span>
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-800 shrink-0">
+                          <i :class="tk.owner === '共用' ? 'fa-solid fa-users' : 'fa-solid fa-user'" class="text-[9px]" :style="{ color: activeTheme.primary }"></i>
+                          <span>{{ tk.owner }}</span>
+                        </span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            v-if="tk.pnr"
+                            type="button"
+                            @click="copyPlainText(tk.pnr, `已複製「${tk.owner}」的訂位代號：${tk.pnr}`)"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-800 text-[11px] font-mono font-bold transition active:scale-95"
+                          >
+                            <span>PNR: {{ tk.pnr }}</span>
+                            <i class="fa-regular fa-copy text-[9px]"></i>
+                          </button>
+                          <a
+                            v-if="tk.url"
+                            :href="tk.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold transition active:scale-95"
+                          >
+                            <i :class="getVoucherMeta(tk.url).icon" class="text-[10px] text-emerald-600"></i>
+                            <span>{{ tk.url.toLowerCase().includes('.pkpass') ? '加入錢包' : '開電子機票' }}</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-65"></i>
+                          </a>
+                        </div>
+                      </div>
                     </div>
+
+                    <div v-if="fl.note" class="text-[11px] text-slate-500 pt-0.5">{{ fl.note }}</div>
                   </div>
                 </section>
 
@@ -3751,6 +4075,10 @@
                         <input v-model="hotelForm.note" type="text" placeholder="含早餐、寄放行李..." class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[12.5px] text-slate-800 focus:outline-none focus:bg-white" />
                       </div>
                     </div>
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-400 mb-1">訂房憑證連結（選填，如 Agoda / Booking / 雲端 PDF）</label>
+                      <input v-model="hotelForm.voucherUrl" type="url" placeholder="https://..." class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 focus:outline-none focus:bg-white" />
+                    </div>
                     <button type="submit" class="btn-theme-primary w-full py-2.5 rounded-xl text-xs font-bold active:scale-[0.98] transition">
                       {{ hotelEditId ? '儲存住宿變更' : '加入住宿檔案夾' }}
                     </button>
@@ -3811,6 +4139,16 @@
                         <i class="fa-solid fa-taxi"></i>
                         <span>給司機看大字卡</span>
                       </button>
+                      <a
+                        v-if="sanitizeExternalUrl(ht.voucherUrl)"
+                        :href="sanitizeExternalUrl(ht.voucherUrl)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold active:scale-95 transition flex items-center gap-1"
+                      >
+                        <i :class="getVoucherMeta(ht.voucherUrl).icon" class="text-[10px] text-emerald-600"></i>
+                        <span>開{{ getVoucherMeta(ht.voucherUrl).label }}</span>
+                      </a>
                       <button
                         v-if="ht.localAddress"
                         type="button"
@@ -4513,10 +4851,12 @@
                   <div class="text-xs text-slate-800 font-semibold">
                     {{ fl.depTime || '--:--' }} {{ fl.depAirport || '出發' }} ➔ {{ fl.arrTime || '--:--' }} {{ fl.arrAirport || '抵達' }}
                   </div>
-                  <div class="text-[11px] text-slate-500 mt-1">
-                    <span v-if="fl.pnr" class="font-mono font-bold text-slate-800 mr-2">PNR: {{ fl.pnr }}</span>
-                    <span v-if="fl.note">{{ fl.note }}</span>
+                  <div v-if="getRecordTickets(fl, true).some(t => t.pnr)" class="text-[11px] text-slate-800 mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                    <span v-for="(tk, tIdx) in getRecordTickets(fl, true).filter(t => t.pnr)" :key="'pr-fltk-' + fl.id + '-' + tIdx" class="font-mono font-bold">
+                      <span v-if="tk.owner && tk.owner !== '共用'" class="font-sans text-slate-500 font-semibold">{{ tk.owner }}：</span>PNR {{ tk.pnr }}
+                    </span>
                   </div>
+                  <div v-if="fl.note" class="text-[11px] text-slate-500 mt-0.5">{{ fl.note }}</div>
                 </div>
               </div>
 
@@ -4562,6 +4902,9 @@
                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/80">{{ idx + 1 }}. {{ it.category }}</span>
                         <span v-if="it.bookingStatus === '需預約'" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200">需預約</span>
                         <span v-else-if="it.bookingStatus === '已訂票'" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">已訂票</span>
+                        <span v-if="getRecordTickets(it, false).length > 0" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+                          附 {{ getRecordTickets(it, false).length }} 張憑證<template v-if="getRecordTickets(it, false).some(t => t.owner && t.owner !== '共用')">（{{ [...new Set(getRecordTickets(it, false).map(t => t.owner))].join('、') }}）</template>
+                        </span>
                         <span class="text-xs font-bold text-slate-900">{{ it.title }}</span>
                       </div>
                       <p v-if="it.note" class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{{ it.note }}</p>
@@ -4854,6 +5197,428 @@
                 建立獨立複製專案
               </button>
             </form>
+          </div>
+        </transition>
+      </div>
+    </transition>
+
+    <!-- ========================================== -->
+    <!-- BOTTOM SHEET: SMART PASTE & AI ASSISTANT (雙模式) -->
+    <!-- ========================================== -->
+    <transition name="sheet-fade">
+      <div
+        v-if="assistantModal.open && activeTrip"
+        @pointerdown="onBackdropPointerDown($event, 'assistant')"
+        @click="onBackdropClick($event, 'assistant')"
+        class="fixed sm:absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center sm:p-6"
+      >
+        <transition name="sheet-slide" appear>
+          <div
+            @pointerdown.stop
+            @touchstart.stop
+            @click.stop
+            class="w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92%] flex flex-col overflow-hidden"
+          >
+            <!-- Fixed Modal Header + Mode Switcher -->
+            <div class="shrink-0 px-5 pt-4 pb-3 border-b border-slate-100 bg-white">
+              <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-3 sm:hidden"></div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div
+                    class="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm"
+                    :style="{ background: `linear-gradient(135deg, ${activeTheme.primary}, ${activeTheme.primaryDark})` }"
+                  >
+                    <i class="fa-solid fa-wand-magic-sparkles text-sm" :style="{ color: activeTheme.accentLight }"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-base font-bold text-slate-900 truncate">智慧貼上 ＆ AI 行程小助手</h3>
+                    <p class="text-[11px] text-slate-400 truncate">{{ activeTrip.flag }} {{ activeTrip.destinationName }} · 貼上日期與行程一鍵解析匯入</p>
+                  </div>
+                </div>
+                <button @click="assistantModal.open = false" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center shrink-0">
+                  <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+              </div>
+
+              <!-- Dual-Mode Switcher -->
+              <div class="grid grid-cols-2 gap-1.5 bg-slate-100/90 p-1 rounded-2xl">
+                <button
+                  type="button"
+                  @click="assistantModal.mode = 'paste'"
+                  :style="assistantModal.mode === 'paste' ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' } : {}"
+                  :class="assistantModal.mode === 'paste' ? 'shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                  class="py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <i class="fa-solid fa-paste text-[11px]"></i>
+                  <span>智慧貼上匯入（免 Key）</span>
+                </button>
+                <button
+                  type="button"
+                  @click="assistantModal.mode = 'ai'"
+                  :style="assistantModal.mode === 'ai' ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' } : {}"
+                  :class="assistantModal.mode === 'ai' ? 'shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+                  class="py-2 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                >
+                  <i class="fa-solid fa-sparkles text-[11px]"></i>
+                  <span>Gemini AI 助手</span>
+                  <span
+                    class="w-1.5 h-1.5 rounded-full"
+                    :class="geminiApiKey ? 'bg-emerald-400' : 'bg-slate-300'"
+                  ></span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Scrollable Modal Body -->
+            <div class="modal-sheet-scroll flex-1 overflow-y-auto px-5 py-4 pb-8 space-y-4 no-scrollbar bg-[#FAF9F6]">
+
+              <!-- =================================== -->
+              <!-- MODE A: ZERO-KEY SMART PASTE PARSER -->
+              <!-- =================================== -->
+              <template v-if="assistantModal.mode === 'paste'">
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-bold text-slate-800">貼上行程草稿（支援日期、Day 1、時間、備註與憑證網址）</label>
+                    <button
+                      type="button"
+                      @click="fillSmartPasteSample"
+                      class="shrink-0 text-[11px] font-bold text-theme-primary hover:underline"
+                    >
+                      填入範例試玩
+                    </button>
+                  </div>
+
+                  <textarea
+                    v-model="smartPasteText"
+                    rows="6"
+                    placeholder="直接貼上 LINE 筆記、部落格或 AI 幫你排好的行程，例如：&#10;Day 1 (12/30)&#10;10:30 鄭王廟 Wat Arun - 拍照看河景（已訂票 https://www.klook.com/...）&#10;13:00 河畔咖啡廳午餐&#10;Day 2 (12/31)&#10;18:00 跨年高空酒吧（需預約）"
+                    class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs leading-relaxed text-slate-800 focus:outline-none focus:bg-white resize-y"
+                  ></textarea>
+
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <span>未標天數時預設加入：</span>
+                      <select
+                        v-model.number="smartPasteDefaultDay"
+                        class="bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800 focus:outline-none"
+                      >
+                        <option v-for="d in sortedDays" :key="'sp-def-' + d" :value="d">Day {{ d }} ({{ getDayDateLabel(d).split(' ')[0] }})</option>
+                      </select>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        v-if="smartPasteText.trim()"
+                        type="button"
+                        @click="smartPasteText = ''; parsedDraftItems = []"
+                        class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition active:scale-95"
+                      >
+                        清空
+                      </button>
+                      <button
+                        type="button"
+                        @click="runSmartPasteParse"
+                        :disabled="!smartPasteText.trim()"
+                        class="btn-theme-primary px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 active:scale-95 transition disabled:opacity-45"
+                      >
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>立即解析預覽</span>
+                      </button>
+                      <button
+                        v-if="geminiApiKey && smartPasteText.trim()"
+                        type="button"
+                        @click="parseTextWithGeminiAi"
+                        :disabled="isAiLoading"
+                        class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 active:scale-95 transition disabled:opacity-50"
+                        title="用 Gemini AI 深度解析極度雜亂的對話或文章"
+                      >
+                        <i :class="isAiLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-sparkles'" :style="{ color: activeTheme.accentLight }"></i>
+                        <span>AI 深度解析</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Parsed Preview Checklist -->
+                <div v-if="parsedDraftItems.length > 0" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                  <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 flex-wrap" :style="{ backgroundColor: activeTheme.primarySoft }">
+                    <div class="text-xs font-bold" :style="{ color: activeTheme.primary }">
+                      <i class="fa-solid fa-list-check mr-1"></i>
+                      已解析 {{ parsedDraftItems.length }} 筆（已勾選 {{ selectedDraftCount }} 筆）
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                        <input v-model="smartPasteAutoGeocode" type="checkbox" class="w-3.5 h-3.5 rounded accent-slate-900" />
+                        <span>匯入時自動查座標</span>
+                      </label>
+                      <button
+                        type="button"
+                        @click="toggleAllParsedDrafts"
+                        class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white/85 text-slate-700 border border-slate-200/80"
+                      >
+                        {{ selectedDraftCount === parsedDraftItems.length ? '取消全選' : '全選' }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="divide-y divide-slate-100 max-h-[38vh] overflow-y-auto no-scrollbar">
+                    <div
+                      v-for="(draft, idx) in parsedDraftItems"
+                      :key="draft._uid"
+                      class="p-3 flex items-start gap-2.5 transition"
+                      :class="draft.selected ? 'bg-white' : 'bg-slate-50/70 opacity-55'"
+                    >
+                      <input
+                        v-model="draft.selected"
+                        type="checkbox"
+                        class="mt-1 w-4 h-4 rounded accent-slate-900 shrink-0 cursor-pointer"
+                      />
+                      <div class="flex-1 min-w-0 space-y-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <select
+                            v-model.number="draft.day"
+                            class="bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-0.5 text-[11px] font-bold text-slate-800 focus:outline-none"
+                          >
+                            <option v-for="d in draftDayOptions" :key="'dr-d-' + d" :value="d">Day {{ d }}</option>
+                          </select>
+                          <input
+                            v-model="draft.time"
+                            type="text"
+                            class="w-14 bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-0.5 text-[11px] font-mono font-bold text-slate-800 text-center focus:outline-none"
+                          />
+                          <select
+                            v-model="draft.category"
+                            class="bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 focus:outline-none"
+                          >
+                            <option v-for="cat in categories" :key="'dr-c-' + cat" :value="cat">{{ cat }}</option>
+                          </select>
+                          <span v-if="draft.bookingStatus === '需預約'" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200">需預約</span>
+                          <span v-else-if="draft.bookingStatus === '已訂票'" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">已訂票</span>
+                          <span v-if="sanitizeExternalUrl(draft.voucherUrl)" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+                            <i class="fa-solid fa-ticket mr-0.5"></i>含憑證
+                          </span>
+                          <span v-if="hasCoordinatePair(draft.lat, draft.lng)" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                            <i class="fa-solid fa-map-pin mr-0.5"></i>含座標
+                          </span>
+                        </div>
+                        <input
+                          v-model="draft.title"
+                          type="text"
+                          class="w-full bg-transparent text-xs font-bold text-slate-900 border-b border-transparent focus:border-slate-300 focus:outline-none pb-0.5"
+                        />
+                        <input
+                          v-model="draft.note"
+                          type="text"
+                          placeholder="備註（選填）"
+                          class="w-full bg-transparent text-[11px] text-slate-500 border-b border-transparent focus:border-slate-200 focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        @click="parsedDraftItems.splice(idx, 1)"
+                        class="w-6 h-6 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center shrink-0"
+                        title="移除此筆"
+                      >
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="p-3 bg-slate-50 border-t border-slate-100">
+                    <button
+                      type="button"
+                      @click="importParsedDrafts"
+                      :disabled="selectedDraftCount === 0 || isImportingDrafts"
+                      class="btn-theme-accent w-full py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition disabled:opacity-50"
+                    >
+                      <i v-if="isImportingDrafts" class="fa-solid fa-spinner fa-spin"></i>
+                      <i v-else class="fa-solid fa-file-import"></i>
+                      <span>{{ isImportingDrafts ? smartPasteImportProgress : `確認匯入 ${selectedDraftCount} 筆行程到旅程表` }}</span>
+                    </button>
+                  </div>
+                </div>
+              </template>
+
+              <!-- =================================== -->
+              <!-- MODE B: GEMINI AI ASSISTANT (BYOK)  -->
+              <!-- =================================== -->
+              <template v-else>
+                <!-- Local-Only API Key Configuration Card -->
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span
+                        class="w-2 h-2 rounded-full shrink-0"
+                        :class="geminiApiKey ? 'bg-emerald-500' : 'bg-amber-400'"
+                      ></span>
+                      <span class="text-xs font-bold text-slate-800 truncate">
+                        {{ geminiApiKey ? 'Gemini API Key 已啟用（僅存本機）' : '尚未設定 Gemini API Key' }}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      @click="showAiKeyConfig = !showAiKeyConfig"
+                      class="text-[11px] font-bold text-theme-primary hover:underline shrink-0"
+                    >
+                      {{ showAiKeyConfig ? '收合設定' : (geminiApiKey ? '更換 Key' : '立即設定免費 Key') }}
+                    </button>
+                  </div>
+
+                  <div v-if="showAiKeyConfig || !geminiApiKey" class="space-y-2 pt-1">
+                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                      為了保護你的金鑰安全，Key <strong>只會儲存在你這台手機／電腦的瀏覽器本機</strong>，不會寫入 GitHub 也不會同步給其他房客。可前往
+                      <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="font-bold underline text-theme-primary">Google AI Studio</a>
+                      免費申請一組 Key 貼上即可。
+                    </p>
+                    <div class="flex gap-2">
+                      <input
+                        v-model="geminiKeyInput"
+                        type="password"
+                        autocomplete="off"
+                        placeholder="貼上 AIzaSy... 開頭的 Gemini API Key"
+                        class="flex-1 h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs font-mono focus:outline-none focus:bg-white"
+                      />
+                      <button
+                        type="button"
+                        @click="saveGeminiApiKey"
+                        class="btn-theme-primary px-3.5 h-[38px] rounded-xl text-xs font-bold shrink-0 active:scale-95 transition"
+                      >
+                        儲存
+                      </button>
+                      <button
+                        v-if="geminiApiKey"
+                        type="button"
+                        @click="clearGeminiApiKey"
+                        class="px-2.5 h-[38px] rounded-xl bg-rose-50 text-rose-600 text-xs font-bold shrink-0 active:scale-95 transition"
+                      >
+                        清除
+                      </button>
+                    </div>
+                    <div class="flex items-center gap-2 text-[11px] text-slate-500">
+                      <span>模型：</span>
+                      <select v-model="geminiModel" @change="persistGeminiModel" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none">
+                        <option value="gemini-2.5-flash">gemini-2.5-flash（推薦・快速）</option>
+                        <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（省額度）</option>
+                        <option value="gemini-2.0-flash">gemini-2.0-flash（備用）</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick AI Prompt Chips -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  <button
+                    type="button"
+                    v-for="qp in aiQuickPrompts"
+                    :key="qp.label"
+                    @click="sendAiPrompt(qp.prompt)"
+                    :disabled="isAiLoading"
+                    class="shrink-0 px-3 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200/90 text-[11px] font-semibold text-slate-700 shadow-sm active:scale-95 transition disabled:opacity-50"
+                  >
+                    {{ qp.label }}
+                  </button>
+                </div>
+
+                <!-- AI Chat History -->
+                <div class="space-y-3">
+                  <div v-if="aiMessages.length === 0" class="bg-white rounded-2xl p-5 border border-dashed border-slate-300 text-center space-y-1.5">
+                    <div class="text-xl">{{ activeTrip.flag }}</div>
+                    <div class="text-xs font-bold text-slate-700">嗨！我是你的 {{ activeTrip.destinationName }} AI 排行程小助手</div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed max-w-sm mx-auto">
+                      你可以直接貼上雜亂的聊天記錄讓我整理成行程，或點上方快捷鍵幫你檢查 Day {{ selectedDay }} 順不順路、推薦附近雨備咖啡廳，並直接一鍵加入行程表！
+                    </p>
+                  </div>
+
+                  <div
+                    v-for="msg in aiMessages"
+                    :key="msg.id"
+                    class="flex flex-col"
+                    :class="msg.role === 'user' ? 'items-end' : 'items-start'"
+                  >
+                    <div
+                      class="max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap select-text shadow-sm"
+                      :class="msg.role === 'user'
+                        ? 'text-white rounded-br-md'
+                        : 'bg-white border border-slate-200/80 text-slate-800 rounded-bl-md'"
+                      :style="msg.role === 'user' ? { backgroundColor: activeTheme.primary } : {}"
+                    >
+                      {{ msg.text }}
+                    </div>
+
+                    <!-- Actionable Suggested Stops Returned by Gemini -->
+                    <div v-if="msg.items && msg.items.length > 0" class="mt-2 w-full bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm">
+                      <div class="px-3 py-2 border-b border-slate-100 flex items-center justify-between gap-2" :style="{ backgroundColor: activeTheme.primarySoft }">
+                        <span class="text-[11px] font-bold" :style="{ color: activeTheme.primary }">
+                          <i class="fa-solid fa-sparkles mr-1"></i>AI 整理出 {{ msg.items.length }} 筆可匯入景點
+                        </span>
+                        <button
+                          type="button"
+                          @click="addAllAiItemsToTrip(msg.items)"
+                          :disabled="isImportingDrafts"
+                          class="px-2.5 py-1 rounded-lg text-[10px] font-bold text-white transition active:scale-95 disabled:opacity-50"
+                          :style="{ backgroundColor: activeTheme.primary }"
+                        >
+                          全部加入行程
+                        </button>
+                      </div>
+                      <div class="divide-y divide-slate-100">
+                        <div
+                          v-for="(ait, aIdx) in msg.items"
+                          :key="msg.id + '-' + aIdx"
+                          class="px-3 py-2.5 flex items-center justify-between gap-2"
+                        >
+                          <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">Day {{ ait.day }}</span>
+                              <span class="text-[10px] font-mono font-bold text-theme-primary">{{ ait.time }}</span>
+                              <span class="text-[10px] font-semibold text-slate-500">{{ ait.category }}</span>
+                              <span v-if="ait.bookingStatus && ait.bookingStatus !== '無'" class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-50 text-rose-600">{{ ait.bookingStatus }}</span>
+                            </div>
+                            <div class="text-xs font-bold text-slate-900 mt-0.5 truncate">{{ ait.title }}</div>
+                            <div v-if="ait.note" class="text-[10px] text-slate-500 truncate">{{ ait.note }}</div>
+                          </div>
+                          <button
+                            type="button"
+                            @click="addSingleAiItemToTrip(ait)"
+                            :disabled="ait._added"
+                            class="shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition active:scale-95"
+                            :class="ait._added
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-slate-900 hover:bg-slate-800 text-white'"
+                          >
+                            {{ ait._added ? '✓ 已加入' : '+ 加入' }}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div v-if="isAiLoading" class="flex items-center gap-2 text-xs text-slate-500 px-2">
+                    <i class="fa-solid fa-spinner fa-spin text-theme-primary"></i>
+                    <span>AI 小助手正在思考並規劃行程...</span>
+                  </div>
+                </div>
+
+                <!-- AI Input Box -->
+                <form @submit.prevent="sendAiPrompt()" class="bg-white rounded-2xl p-2 border border-slate-200/90 shadow-sm flex items-end gap-2">
+                  <textarea
+                    v-model="aiInputText"
+                    rows="2"
+                    placeholder="輸入問題或貼上整段日期與行程，讓 AI 幫你整理並直接加入..."
+                    class="flex-1 bg-transparent px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none resize-none"
+                  ></textarea>
+                  <button
+                    type="submit"
+                    :disabled="!aiInputText.trim() || isAiLoading"
+                    class="btn-theme-primary h-9 px-3.5 rounded-xl text-xs font-bold shrink-0 active:scale-95 transition disabled:opacity-45 flex items-center gap-1"
+                  >
+                    <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                    <span>送出</span>
+                  </button>
+                </form>
+              </template>
+
+            </div>
           </div>
         </transition>
       </div>
@@ -7421,11 +8186,17 @@
           '住宿': { icon: 'fa-solid fa-bed', badge: 'bg-indigo-50 text-indigo-600', dot: '#4F46E5' }
         };
 
+        const compareItineraryOrder = (a, b) => {
+          const tCmp = (a.time || '').localeCompare(b.time || '');
+          if (tCmp !== 0) return tCmp;
+          return (Number(a.order) || 0) - (Number(b.order) || 0);
+        };
+
         const currentDayItems = computed(() => {
           if (!activeTrip.value) return [];
           return (activeTrip.value.itinerary || [])
             .filter(i => i.day === selectedDay.value)
-            .sort((a, b) => a.time.localeCompare(b.time));
+            .sort(compareItineraryOrder);
         });
 
         watch([currentDayItems, activeTripId], ([items]) => {
@@ -7488,12 +8259,12 @@
             dateLabel: getDayDateLabel(day),
             items: all
               .filter(i => i.day === day)
-              .sort((a, b) => a.time.localeCompare(b.time))
+              .sort(compareItineraryOrder)
           }));
         });
 
         const itineraryModal = ref({ open: false, isEdit: false, editId: null, originalDay: 1 });
-        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', bookingStatus: '無', title: '', note: '', lat: null, lng: null });
+        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', bookingStatus: '無', voucherUrl: '', tickets: [], title: '', note: '', lat: null, lng: null });
         const isGeocoding = ref(false);
 
         // Precision Location Picker & Dual-Engine Search State
@@ -7560,6 +8331,16 @@
               return;
             }
             toolboxModal.value.open = false;
+            return;
+          }
+          if (modalKey === 'assistant') {
+            if (assistantModal.value.mode === 'paste' && (smartPasteText.value.trim() || parsedDraftItems.value.length > 0)) {
+              return;
+            }
+            if (assistantModal.value.mode === 'ai' && (aiInputText.value.trim() || isAiLoading.value)) {
+              return;
+            }
+            assistantModal.value.open = false;
             return;
           }
           if (modalKey === 'tripEdit') { tripEditModal.value.open = false; return; }
@@ -7701,7 +8482,13 @@
 
           if (item) {
             itineraryModal.value = { open: true, isEdit: true, editId: item.id, originalDay: item.day };
-            itineraryForm.value = { bookingStatus: '無', ...item };
+            const initTickets = getRecordTickets(item, false).map((t, idx) => ({
+              id: t.id || ('tk-' + Date.now() + '-' + idx),
+              owner: t.owner || '共用',
+              pnr: t.pnr || '',
+              url: t.url || ''
+            }));
+            itineraryForm.value = { bookingStatus: '無', voucherUrl: '', ...item, tickets: initTickets };
             coordVerifiedLabel.value = hasCoordinatePair(item.lat, item.lng) ? '已儲存座標' : '';
           } else {
             const targetDay = presetDay ?? selectedDay.value;
@@ -7711,6 +8498,8 @@
               time: '10:00',
               category: '景點',
               bookingStatus: '無',
+              voucherUrl: '',
+              tickets: [],
               title: '',
               note: '',
               lat: null,
@@ -8116,10 +8905,14 @@
           }
 
           const targetDay = Number(itineraryForm.value.day) || selectedDay.value;
+          const cleanTickets = normalizeTicketsForSave(itineraryForm.value.tickets, false);
+          const primaryVoucher = cleanTickets.find(t => t.url)?.url || '';
           const payload = {
             ...itineraryForm.value,
             title: (itineraryForm.value.title || '').trim(),
             note: (itineraryForm.value.note || '').trim(),
+            tickets: cleanTickets,
+            voucherUrl: primaryVoucher,
             day: targetDay,
             lat,
             lng
@@ -9339,15 +10132,27 @@
           arrAirport: '',
           arrTime: '13:00',
           pnr: '',
-          note: ''
+          note: '',
+          voucherUrl: '',
+          tickets: []
         });
 
         const openFlightForm = (fl = null) => {
           if (fl) {
             flightEditId.value = fl.id;
-            flightForm.value = { ...fl };
+            const existingTks = getRecordTickets(fl, true).map((t, idx) => ({
+              id: t.id || ('ftk-' + Date.now() + '-' + idx),
+              owner: t.owner || '共用',
+              pnr: t.pnr || '',
+              url: t.url || ''
+            }));
+            flightForm.value = { voucherUrl: '', ...fl, tickets: existingTks };
           } else {
             flightEditId.value = null;
+            const defaultCompanions = (activeTrip.value?.companions || []).slice(0, 6);
+            const initRows = defaultCompanions.length
+              ? defaultCompanions.map((name, idx) => ({ id: 'ftk-' + Date.now() + '-' + idx, owner: name, pnr: '', url: '' }))
+              : [{ id: 'ftk-' + Date.now(), owner: '共用', pnr: '', url: '' }];
             flightForm.value = {
               direction: activeFlights.value.length === 0 ? '去程' : '回程',
               flightNo: '',
@@ -9358,7 +10163,9 @@
               arrAirport: '',
               arrTime: '13:00',
               pnr: '',
-              note: ''
+              note: '',
+              voucherUrl: '',
+              tickets: initRows
             };
           }
           flightFormOpen.value = true;
@@ -9372,6 +10179,7 @@
             return;
           }
           ensureTripToolkitArrays(activeTrip.value);
+          const cleanTickets = normalizeTicketsForSave(flightForm.value.tickets, true);
           const payload = {
             direction: flightForm.value.direction || '去程',
             flightNo,
@@ -9381,8 +10189,10 @@
             depTime: flightForm.value.depTime || '',
             arrAirport: (flightForm.value.arrAirport || '').trim(),
             arrTime: flightForm.value.arrTime || '',
-            pnr: (flightForm.value.pnr || '').trim().toUpperCase(),
-            note: (flightForm.value.note || '').trim()
+            pnr: cleanTickets.find(t => t.pnr)?.pnr || '',
+            note: (flightForm.value.note || '').trim(),
+            voucherUrl: cleanTickets.find(t => t.url)?.url || '',
+            tickets: cleanTickets
           };
           if (flightEditId.value) {
             const idx = activeTrip.value.flights.findIndex(f => f.id === flightEditId.value);
@@ -9416,13 +10226,14 @@
           checkOutDate: '',
           checkOutTime: '11:00',
           bookingRef: '',
-          note: ''
+          note: '',
+          voucherUrl: ''
         });
 
         const openHotelForm = (ht = null) => {
           if (ht) {
             hotelEditId.value = ht.id;
-            hotelForm.value = { ...ht };
+            hotelForm.value = { voucherUrl: '', ...ht };
           } else {
             hotelEditId.value = null;
             hotelForm.value = {
@@ -9433,7 +10244,8 @@
               checkOutDate: activeTrip.value?.endDate || getTodayIsoDate(),
               checkOutTime: '11:00',
               bookingRef: '',
-              note: ''
+              note: '',
+              voucherUrl: ''
             };
           }
           hotelFormOpen.value = true;
@@ -9455,7 +10267,8 @@
             checkOutDate: hotelForm.value.checkOutDate || '',
             checkOutTime: hotelForm.value.checkOutTime || '11:00',
             bookingRef: (hotelForm.value.bookingRef || '').trim(),
-            note: (hotelForm.value.note || '').trim()
+            note: (hotelForm.value.note || '').trim(),
+            voucherUrl: sanitizeExternalUrl(hotelForm.value.voucherUrl)
           };
           if (hotelEditId.value) {
             const idx = activeTrip.value.hotels.findIndex(h => h.id === hotelEditId.value);
@@ -9906,7 +10719,7 @@
             : (activeTrip.value ? [activeTrip.value] : []);
           return {
             app: 'global-trip-planner',
-            schemaVersion: 11,
+            schemaVersion: 14,
             exportedAt: new Date().toISOString(),
             roomId: currentRoomId.value,
             scope,
@@ -10165,11 +10978,831 @@
           confirmModal.value.open = false;
         };
 
+        // ==========================================
+        // VOUCHER / TICKET LINK QUICK-OPEN ENGINE (憑證快開夾)
+        // ==========================================
+        const sanitizeExternalUrl = (raw) => {
+          const s = String(raw || '').trim();
+          if (!s) return '';
+          if (/^(?:javascript|data|vbscript):/i.test(s)) return '';
+          const withScheme = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+          try {
+            const parsed = new URL(withScheme);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+            return parsed.toString();
+          } catch {
+            return '';
+          }
+        };
+
+        const getVoucherMeta = (rawUrl) => {
+          const clean = sanitizeExternalUrl(rawUrl);
+          if (!clean) return { label: '憑證', shortLabel: '憑證', icon: 'fa-solid fa-ticket' };
+          const lowerFull = clean.toLowerCase();
+          if (lowerFull.includes('.pkpass')) return { label: 'Apple 錢包登機證', shortLabel: '錢包票', icon: 'fa-solid fa-wallet' };
+          try {
+            const host = new URL(clean).hostname.toLowerCase();
+            if (host.includes('klook')) return { label: 'Klook 憑證', shortLabel: 'Klook', icon: 'fa-solid fa-ticket' };
+            if (host.includes('kkday')) return { label: 'KKday 憑證', shortLabel: 'KKday', icon: 'fa-solid fa-ticket' };
+            if (host.includes('agoda')) return { label: 'Agoda 訂單', shortLabel: 'Agoda', icon: 'fa-solid fa-bed' };
+            if (host.includes('booking.com')) return { label: 'Booking 訂單', shortLabel: 'Booking', icon: 'fa-solid fa-bed' };
+            if (host.includes('trip.com')) return { label: 'Trip.com 訂單', shortLabel: 'Trip.com', icon: 'fa-solid fa-suitcase' };
+            if (host.includes('airbnb')) return { label: 'Airbnb 訂單', shortLabel: 'Airbnb', icon: 'fa-solid fa-house' };
+            if (host.includes('drive.google') || host.includes('docs.google')) return { label: '雲端憑證', shortLabel: '雲端票', icon: 'fa-brands fa-google-drive' };
+            if (host.includes('photos.google')) return { label: '相簿憑證', shortLabel: '相簿票', icon: 'fa-regular fa-images' };
+            if (/(?:china-airlines|evaair|starlux|tigerair|airasia|ana\.co\.jp|jal\.co\.jp|jinair|koreanair|cathaypacific)/i.test(host)) {
+              return { label: '航空電子機票', shortLabel: '機票', icon: 'fa-solid fa-plane-up' };
+            }
+            return { label: '票券憑證', shortLabel: '票券', icon: 'fa-solid fa-ticket' };
+          } catch {
+            return { label: '票券憑證', shortLabel: '票券', icon: 'fa-solid fa-ticket' };
+          }
+        };
+
+        const ticketOwnerOptions = computed(() => {
+          const list = (activeTrip.value?.companions || []).map(s => String(s || '').trim()).filter(Boolean);
+          return [...new Set([...list, '共用'])];
+        });
+
+        const getRowOwnerChoices = (currentOwner) => {
+          const base = ticketOwnerOptions.value;
+          const cur = String(currentOwner || '').trim();
+          return cur && !base.includes(cur) ? [cur, ...base] : base;
+        };
+
+        const normalizeTicketsForSave = (rawTickets, uppercasePnr = false) => {
+          if (!Array.isArray(rawTickets)) return [];
+          return rawTickets
+            .map((t, idx) => {
+              const owner = String(t?.owner || '共用').trim() || '共用';
+              const rawPnr = String(t?.pnr || '').trim();
+              const pnr = uppercasePnr ? rawPnr.toUpperCase() : rawPnr;
+              const url = sanitizeExternalUrl(t?.url || '');
+              return {
+                id: t?.id || ('tk-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5)),
+                owner,
+                pnr,
+                url
+              };
+            })
+            .filter(t => Boolean(t.pnr || t.url));
+        };
+
+        // Backward-compatible reader: supports both new multi-companion tickets[] & legacy pnr/voucherUrl
+        const getRecordTickets = (record, isFlight = false) => {
+          if (!record) return [];
+          if (Array.isArray(record.tickets) && record.tickets.length > 0) {
+            return record.tickets
+              .map((t, idx) => ({
+                id: t?.id || ('tk-' + idx),
+                owner: String(t?.owner || '共用').trim() || '共用',
+                pnr: String(t?.pnr || '').trim(),
+                url: sanitizeExternalUrl(t?.url || '')
+              }))
+              .filter(t => Boolean(t.pnr || t.url));
+          }
+          const legacyPnr = isFlight ? String(record.pnr || '').trim() : '';
+          const legacyUrl = sanitizeExternalUrl(record.voucherUrl || '');
+          if (legacyPnr || legacyUrl) {
+            return [{ id: 'legacy-0', owner: '共用', pnr: legacyPnr, url: legacyUrl }];
+          }
+          return [];
+        };
+
+        const addTicketRow = (target, owner = '共用') => {
+          const formRef = target === 'flight' ? flightForm : itineraryForm;
+          if (!Array.isArray(formRef.value.tickets)) formRef.value.tickets = [];
+          formRef.value.tickets.push({
+            id: 'tk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            owner: owner || '共用',
+            pnr: '',
+            url: ''
+          });
+        };
+
+        const addAllCompanionTicketRows = (target) => {
+          const formRef = target === 'flight' ? flightForm : itineraryForm;
+          if (!Array.isArray(formRef.value.tickets)) formRef.value.tickets = [];
+          const companions = (activeTrip.value?.companions || []).map(s => String(s || '').trim()).filter(Boolean);
+          const existingOwners = new Set(formRef.value.tickets.map(t => t.owner));
+          let added = 0;
+          companions.forEach((name, idx) => {
+            if (!existingOwners.has(name)) {
+              formRef.value.tickets.push({
+                id: 'tk-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+                owner: name,
+                pnr: '',
+                url: ''
+              });
+              added++;
+            }
+          });
+          if (added === 0 && companions.length > 0) {
+            showToast('所有旅伴都已在票券列表中');
+          }
+        };
+
+        const removeTicketRow = (target, idx) => {
+          const formRef = target === 'flight' ? flightForm : itineraryForm;
+          if (!Array.isArray(formRef.value.tickets)) return;
+          formRef.value.tickets.splice(idx, 1);
+        };
+
+        const onItineraryVoucherChange = () => {
+          const hasAny = (itineraryForm.value.tickets || []).some(t => Boolean(sanitizeExternalUrl(t?.url) || String(t?.pnr || '').trim()));
+          if (hasAny && (!itineraryForm.value.bookingStatus || itineraryForm.value.bookingStatus === '無')) {
+            itineraryForm.value.bookingStatus = '已訂票';
+          }
+        };
+
+        const voucherFilterOwner = ref('全部');
+
+        const allTripVouchers = computed(() => {
+          if (!activeTrip.value) return [];
+          const out = [];
+          (activeTrip.value.flights || []).forEach(fl => {
+            getRecordTickets(fl, true).forEach((tk, idx) => {
+              out.push({
+                key: `v-fl-${fl.id}-${idx}`,
+                badge: fl.direction || '航班',
+                owner: tk.owner || '共用',
+                title: `${fl.flightNo} ${fl.airline || ''}`.trim(),
+                pnr: tk.pnr || '',
+                url: tk.url || '',
+                icon: tk.url && tk.url.toLowerCase().includes('.pkpass') ? 'fa-solid fa-wallet' : 'fa-solid fa-plane'
+              });
+            });
+          });
+          (activeTrip.value.hotels || []).forEach(ht => {
+            const url = sanitizeExternalUrl(ht.voucherUrl);
+            if (url) {
+              out.push({
+                key: 'v-ht-' + ht.id,
+                badge: '住宿',
+                owner: '共用',
+                title: ht.name,
+                pnr: ht.bookingRef || '',
+                url,
+                icon: 'fa-solid fa-bed'
+              });
+            }
+          });
+          (activeTrip.value.itinerary || [])
+            .slice()
+            .sort((a, b) => (a.day - b.day) || compareItineraryOrder(a, b))
+            .forEach(it => {
+              getRecordTickets(it, false).forEach((tk, idx) => {
+                const meta = tk.url ? getVoucherMeta(tk.url) : { icon: 'fa-solid fa-ticket' };
+                out.push({
+                  key: `v-it-${it.id}-${idx}`,
+                  badge: `Day ${it.day}`,
+                  owner: tk.owner || '共用',
+                  title: it.title,
+                  pnr: tk.pnr || '',
+                  url: tk.url || '',
+                  icon: meta.icon
+                });
+              });
+            });
+          return out;
+        });
+
+        const voucherFilterOwners = computed(() => {
+          return [...new Set(allTripVouchers.value.map(v => v.owner).filter(Boolean))];
+        });
+
+        const filteredTripVouchers = computed(() => {
+          if (voucherFilterOwner.value === '全部') return allTripVouchers.value;
+          return allTripVouchers.value.filter(v => v.owner === voucherFilterOwner.value || v.owner === '共用');
+        });
+
+        watch(activeTripId, () => {
+          voucherFilterOwner.value = '全部';
+        });
+
+        // ==========================================
+        // DRAG-AND-DROP ITINERARY REORDERING (SortableJS + 時間槽對調)
+        // ==========================================
+        const timelineListRef = ref(null);
+        const timelineSortVersion = ref(0);
+        let timelineSortable = null;
+
+        const destroyTimelineSortable = () => {
+          if (timelineSortable) {
+            try { timelineSortable.destroy(); } catch {}
+            timelineSortable = null;
+          }
+        };
+
+        const reorderCurrentDayItems = async (oldIndex, newIndex) => {
+          if (!activeTrip.value || oldIndex === newIndex || oldIndex < 0 || newIndex < 0) return;
+          const ordered = [...currentDayItems.value];
+          if (oldIndex >= ordered.length || newIndex >= ordered.length) return;
+
+          // Preserve the existing sorted time slots in place, while moving the stop card
+          const preservedTimes = ordered.map(it => it.time || '10:00');
+          const [moved] = ordered.splice(oldIndex, 1);
+          ordered.splice(newIndex, 0, moved);
+
+          ordered.forEach((it, idx) => {
+            it.time = preservedTimes[idx];
+            it.order = idx;
+          });
+
+          // Force clean Vue re-render so DOM never desyncs from SortableJS
+          timelineSortVersion.value++;
+          await persistActiveTrip();
+          showToast(`已調整「${moved.title}」至第 ${newIndex + 1} 站（時間 ${moved.time}）`, 'fa-solid fa-arrows-up-down');
+        };
+
+        const initTimelineSortable = () => {
+          destroyTimelineSortable();
+          if (activeTab.value !== 'itinerary' || typeof window.Sortable === 'undefined') return;
+          nextTick(() => {
+            const el = timelineListRef.value;
+            if (!el || currentDayItems.value.length < 2) return;
+            timelineSortable = window.Sortable.create(el, {
+              handle: '.drag-handle',
+              draggable: '.timeline-sort-item',
+              animation: 180,
+              ghostClass: 'sortable-ghost',
+              chosenClass: 'sortable-chosen',
+              fallbackTolerance: 4,
+              onEnd: (evt) => {
+                if (typeof evt.oldIndex === 'number' && typeof evt.newIndex === 'number' && evt.oldIndex !== evt.newIndex) {
+                  reorderCurrentDayItems(evt.oldIndex, evt.newIndex);
+                }
+              }
+            });
+          });
+        };
+
+        watch(
+          [activeTab, activeTripId, selectedDay, () => currentDayItems.value.length, timelineSortVersion],
+          () => {
+            if (activeTab.value === 'itinerary') {
+              initTimelineSortable();
+            } else {
+              destroyTimelineSortable();
+            }
+          },
+          { immediate: true }
+        );
+
+        // ==========================================
+        // DUAL-MODE SMART PASTE & GEMINI AI ASSISTANT
+        // ==========================================
+        const GEMINI_KEY_STORAGE = 'global-trip-gemini-api-key';
+        const GEMINI_MODEL_STORAGE = 'global-trip-gemini-model';
+
+        const assistantModal = ref({ open: false, mode: 'paste' });
+        const smartPasteText = ref('');
+        const smartPasteDefaultDay = ref(1);
+        const smartPasteAutoGeocode = ref(true);
+        const parsedDraftItems = ref([]);
+        const isImportingDrafts = ref(false);
+        const smartPasteImportProgress = ref('匯入中...');
+
+        const geminiApiKey = ref('');
+        const geminiKeyInput = ref('');
+        const geminiModel = ref('gemini-2.5-flash');
+        const showAiKeyConfig = ref(false);
+        const aiInputText = ref('');
+        const aiMessages = ref([]);
+        const isAiLoading = ref(false);
+
+        try {
+          geminiApiKey.value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+          geminiKeyInput.value = geminiApiKey.value;
+          const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE);
+          if (savedModel) geminiModel.value = savedModel;
+        } catch {}
+
+        const openAssistantModal = (mode = 'paste') => {
+          blurActiveInput();
+          smartPasteDefaultDay.value = selectedDay.value || 1;
+          assistantModal.value = { open: true, mode };
+        };
+
+        const selectedDraftCount = computed(() => parsedDraftItems.value.filter(i => i.selected && (i.title || '').trim()).length);
+
+        const draftDayOptions = computed(() => {
+          const maxExisting = sortedDays.value[sortedDays.value.length - 1] || 1;
+          const maxDraft = parsedDraftItems.value.reduce((m, it) => Math.max(m, Number(it.day) || 1), 1);
+          const cap = Math.min(14, Math.max(maxExisting, maxDraft, 5));
+          return Array.from({ length: cap }, (_, i) => i + 1);
+        });
+
+        const toggleAllParsedDrafts = () => {
+          const allSelected = selectedDraftCount.value === parsedDraftItems.value.length;
+          parsedDraftItems.value.forEach(it => { it.selected = !allSelected; });
+        };
+
+        const inferCategoryFromText = (text) => {
+          const s = String(text || '').toLowerCase();
+          if (/(?:機場|班機|飛機|高鐵|火車|地鐵|捷運|搭車|計程車|grab|uber|bts|mrt|車站|轉車|船|渡輪|接駁|出發|抵達|airport|station|train|flight)/i.test(s)) return '交通';
+          if (/(?:飯店|酒店|民宿|旅宿|check[-\s]?in|check[-\s]?out|入住|退房|寄放行李|hotel|resort|hostel|villa)/i.test(s)) return '住宿';
+          if (/(?:餐廳|美食|早餐|早午餐|午餐|晚餐|宵夜|下午茶|咖啡|拉麵|燒肉|火鍋|壽司|甜點|小吃|夜市|酒吧|市集美食|茶|吃|喝|cafe|coffee|restaurant|bar|brunch|ramen|bbq|food)/i.test(s)) return '美食';
+          if (/(?:購物|逛街|百貨|商場|藥妝|免稅|伴手禮|outlet|市集|選物|古著|超市|big c|唐吉|mall|shopping|market|store|plaza)/i.test(s)) return '購物';
+          return '景點';
+        };
+
+        const inferBookingStatusFromText = (text, voucherUrl = '') => {
+          const s = String(text || '');
+          if (/(?:已訂票|已預約|已購票|已訂位|訂好了|買好票)/i.test(s) || Boolean(voucherUrl)) return '已訂票';
+          if (/(?:需預約|要預約|記得預約|先訂位|要訂位|需購票|提前預訂|搶票)/i.test(s)) return '需預約';
+          return '無';
+        };
+
+        const zhNumToInt = (token) => {
+          const map = { '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12, '十三': 13, '十四': 14 };
+          return map[token] || Number(token) || null;
+        };
+
+        const mapCalendarDateToDay = (month, dayOfMonth, explicitYear = null) => {
+          const startIso = activeTrip.value?.startDate;
+          if (!startIso) return null;
+          const [sy, sm, sd] = startIso.split('-').map(Number);
+          const startDt = new Date(sy, sm - 1, sd);
+          let targetYear = explicitYear ? Number(explicitYear) : sy;
+          if (!explicitYear) {
+            // Handle year-boundary trips like 12/30 -> 01/05 cleanly
+            if (sm >= 11 && month <= 2) targetYear = sy + 1;
+            else if (sm <= 2 && month >= 11) targetYear = sy - 1;
+          }
+          const targetDt = new Date(targetYear, month - 1, dayOfMonth);
+          const diff = Math.round((targetDt - startDt) / 86400000) + 1;
+          if (diff >= 1 && diff <= 14) return diff;
+          return null;
+        };
+
+        const addMinutesToTimeStr = (timeStr, addMin) => {
+          const [h, m] = (timeStr || '09:30').split(':').map(Number);
+          const total = Math.min(23 * 60 + 45, ((h || 9) * 60) + (m || 0) + addMin);
+          return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+        };
+
+        const parseSmartItineraryText = (rawText, fallbackDay = 1) => {
+          const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+          let currentDay = Math.max(1, Math.min(14, Number(fallbackDay) || 1));
+          let lastTimeByDay = {};
+          const results = [];
+
+          for (const rawLine of lines) {
+            let line = rawLine.trim();
+            if (!line) continue;
+            // Strip markdown list bullets & bold markers
+            line = line.replace(/^(?:[-*•●▪▫➤▶►▸✓☑]+|\d+[.)、])\s*/, '').replace(/\*\*/g, '').trim();
+            if (!line || /^[-=━─]{3,}$/.test(line)) continue;
+
+            // 1. Check Day Header (e.g. "Day 2", "D2", "第2天", "第二天", "12/31 (三)")
+            let detectedDay = null;
+            const dayMatch = line.match(/^(?:#{1,4}\s*)?(?:【|\[)?(?:day\s*(\d{1,2})|d(\d{1,2})\b|第\s*(\d{1,2}|[一二兩三四五六七八九十]{1,2})\s*[天日])/i);
+            if (dayMatch) {
+              detectedDay = zhNumToInt(dayMatch[1] || dayMatch[2] || dayMatch[3]);
+            }
+
+            let dateDetectedDay = null;
+            const fullDateMatch = line.match(/\b(20\d{2})[\/\-](\d{1,2})[\/\-](\d{1,2})\b/);
+            const mdDateMatch = !fullDateMatch && line.match(/(?:^|[\s(（【\[])(\d{1,2})[\/月](\d{1,2})日?(?:$|[\s)）】\].,，、:：])/);
+            if (fullDateMatch) {
+              dateDetectedDay = mapCalendarDateToDay(Number(fullDateMatch[2]), Number(fullDateMatch[3]), Number(fullDateMatch[1]));
+            } else if (mdDateMatch) {
+              const mNum = Number(mdDateMatch[1]);
+              const dNum = Number(mdDateMatch[2]);
+              if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+                dateDetectedDay = mapCalendarDateToDay(mNum, dNum, null);
+              }
+            }
+
+            if (detectedDay || dateDetectedDay) {
+              const nextDay = Math.max(1, Math.min(14, detectedDay || dateDetectedDay));
+              // Strip header prefix to see if this line is ONLY a header or also contains an activity
+              let remainder = line
+                .replace(/^(?:#{1,4}\s*)?(?:【|\[)?(?:day\s*\d{1,2}|d\d{1,2}\b|第\s*(?:\d{1,2}|[一二兩三四五六七八九十]{1,2})\s*[天日])(?:】|\])?/i, '')
+                .replace(/\b20\d{2}[\/\-]\d{1,2}[\/\-]\d{1,2}\b/g, '')
+                .replace(/(?:^|[\s(（【\[])\d{1,2}[\/月]\d{1,2}日?(?:[\s(（]*週?[日一二三四五六][)）]*)?/g, '')
+                .replace(/^[\s:：\-–—·｜|()（）【】\[\]]+/, '')
+                .trim();
+
+              currentDay = nextDay;
+              // If the line has no time and is short/theme-like (or empty), treat it purely as a Day header
+              const hasTimeInRem = /(?:\d{1,2}[:：]\d{2}|(?:早上|上午|中午|下午|傍晚|晚上)\s*\d{1,2}\s*點)/.test(remainder);
+              if (!remainder || (!hasTimeInRem && remainder.length <= 16 && !/https?:\/\//i.test(remainder))) {
+                continue;
+              }
+              line = remainder;
+            }
+
+            // 2. Extract URLs (Google Maps -> coords; other http(s) -> voucherUrl)
+            let voucherUrl = '';
+            let lat = null;
+            let lng = null;
+            const urlMatches = line.match(/https?:\/\/[^\s)）\]】>]+/gi) || [];
+            for (const u of urlMatches) {
+              const cleanU = u.replace(/[.,，。;；]+$/, '');
+              if (/google\.com\/maps|maps\.app\.goo\.gl/i.test(cleanU)) {
+                const parsedMap = parseMapsUrlOrCoords(cleanU);
+                if (parsedMap.ok) {
+                  lat = parsedMap.lat;
+                  lng = parsedMap.lng;
+                }
+              } else if (!voucherUrl) {
+                voucherUrl = sanitizeExternalUrl(cleanU);
+              }
+              line = line.replace(u, ' ');
+            }
+
+            // 3. Extract Time
+            let timeStr = '';
+            const hhmmMatch = line.match(/(?:^|\s)(\d{1,2})[:：](\d{2})(?:\s*[~～\-–—]\s*\d{1,2}[:：]\d{2})?/);
+            const zhTimeMatch = !hhmmMatch && line.match(/(早上|上午|中午|下午|傍晚|晚上)\s*(\d{1,2})\s*[點時](半|\d{1,2}分?)?/);
+            if (hhmmMatch) {
+              const hh = Math.min(23, Math.max(0, Number(hhmmMatch[1])));
+              const mm = Math.min(59, Math.max(0, Number(hhmmMatch[2])));
+              timeStr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+              line = line.replace(hhmmMatch[0], ' ');
+            } else if (zhTimeMatch) {
+              let hh = Number(zhTimeMatch[2]) || 9;
+              const period = zhTimeMatch[1];
+              if ((period === '下午' || period === '傍晚' || period === '晚上') && hh < 12) hh += 12;
+              if (period === '中午' && hh < 11) hh += 12;
+              const mmToken = zhTimeMatch[3] || '';
+              const mm = mmToken === '半' ? 30 : (parseInt(mmToken, 10) || 0);
+              timeStr = `${String(Math.min(23, hh)).padStart(2, '0')}:${String(Math.min(59, mm)).padStart(2, '0')}`;
+              line = line.replace(zhTimeMatch[0], ' ');
+            } else {
+              const prevTime = lastTimeByDay[currentDay];
+              timeStr = prevTime ? addMinutesToTimeStr(prevTime, 90) : '09:30';
+            }
+            lastTimeByDay[currentDay] = timeStr;
+
+            // 4. Clean & Split Title + Note
+            line = line.replace(/^[\s\-–—:：｜|·•→➔]+/, '').replace(/\s+/g, ' ').trim();
+            if (!line) continue;
+
+            const bookingStatus = inferBookingStatusFromText(line, voucherUrl);
+            let title = line;
+            let note = '';
+
+            // Split by explicit note delimiter (e.g. " - ", "｜", "|", "—", "：")
+            const sepMatch = line.match(/^(.+?)\s*(?:\s[-–—]\s|[｜|]|\s*[：:]\s+)(.+)$/);
+            if (sepMatch && sepMatch[1].trim().length >= 2) {
+              title = sepMatch[1].trim();
+              note = sepMatch[2].trim();
+            } else {
+              // Extract trailing parenthetical remark as note if title remains substantial
+              const parenMatch = line.match(/^(.{2,}?)\s*[（(]([^（）()]+)[）)]\s*$/);
+              if (parenMatch) {
+                title = parenMatch[1].trim();
+                note = parenMatch[2].trim();
+              }
+            }
+
+            // Clean redundant empty parentheses left after URL removal
+            title = title.replace(/[（(【\[]\s*[）)\]】]/g, '').trim();
+            note = note.replace(/[（(【\[]\s*[）)\]】]/g, '').trim();
+            if (!title) continue;
+
+            results.push({
+              _uid: 'dr-' + Date.now() + '-' + results.length + '-' + Math.random().toString(36).slice(2, 5),
+              selected: true,
+              day: currentDay,
+              time: timeStr,
+              category: inferCategoryFromText(`${title} ${note}`),
+              bookingStatus,
+              voucherUrl,
+              title,
+              note,
+              lat,
+              lng
+            });
+          }
+          return results;
+        };
+
+        const fillSmartPasteSample = () => {
+          const dest = activeTrip.value?.destinationName || '東京';
+          const d1 = getDayDateLabel(1).split(' ')[0];
+          const d2 = getDayDateLabel(Math.min(2, sortedDays.value.length || 1)).split(' ')[0];
+          smartPasteText.value = [
+            `Day 1 (${d1})`,
+            `10:00 ${dest} 經典地標散步 - 避開中午人潮先拍照`,
+            `12:30 在地人氣老店午餐（需預約）`,
+            `15:30 精選咖啡廳下午茶 - 休息放空`,
+            ``,
+            `Day 2 (${d2})`,
+            `09:30 特色美術館與建築巡禮（已訂票 https://www.klook.com/zh-TW/）`,
+            `14:00 選物街區逛街買伴手禮`,
+            `18:30 高空夜景晚餐`
+          ].join('\n');
+          runSmartPasteParse();
+        };
+
+        const runSmartPasteParse = () => {
+          blurActiveInput();
+          const parsed = parseSmartItineraryText(smartPasteText.value, smartPasteDefaultDay.value);
+          parsedDraftItems.value = parsed;
+          if (parsed.length === 0) {
+            showToast('找不到可解析的行程行，請確認文字內容', 'fa-solid fa-circle-exclamation');
+          } else {
+            showToast(`已解析 ${parsed.length} 筆行程，確認勾選即可匯入！`);
+          }
+        };
+
+        const ensureDaysUpTo = (maxTargetDay) => {
+          if (!activeTrip.value) return;
+          const cap = Math.min(14, Math.max(1, Number(maxTargetDay) || 1));
+          const curSet = new Set(activeTrip.value.days || [1]);
+          let added = false;
+          for (let d = 1; d <= cap; d++) {
+            if (!curSet.has(d)) {
+              curSet.add(d);
+              added = true;
+            }
+          }
+          if (added) {
+            activeTrip.value.days = [...curSet].sort((a, b) => a - b);
+            activeTrip.value.endDate = getDayIsoDate(Math.max(...activeTrip.value.days));
+          }
+        };
+
+        const importItemsBatchToTrip = async (itemsToImport, autoGeocode = true) => {
+          if (!activeTrip.value || !itemsToImport.length) return 0;
+          isImportingDrafts.value = true;
+          let addedCount = 0;
+          let firstDayImported = null;
+
+          try {
+            const maxDayNeeded = itemsToImport.reduce((m, it) => Math.max(m, Math.min(14, Math.max(1, Number(it.day) || 1))), 1);
+            ensureDaysUpTo(maxDayNeeded);
+
+            for (let i = 0; i < itemsToImport.length; i++) {
+              const raw = itemsToImport[i];
+              const cleanTitle = String(raw.title || '').trim();
+              if (!cleanTitle) continue;
+              const targetDay = Math.min(14, Math.max(1, Number(raw.day) || selectedDay.value || 1));
+              if (firstDayImported === null) firstDayImported = targetDay;
+
+              let lat = hasCoordinatePair(raw.lat, raw.lng) ? Number(raw.lat) : null;
+              let lng = hasCoordinatePair(raw.lat, raw.lng) ? Number(raw.lng) : null;
+
+              if (autoGeocode && !hasCoordinatePair(lat, lng) && i < 15) {
+                smartPasteImportProgress.value = `定位匯入中 (${i + 1}/${itemsToImport.length})：${cleanTitle.slice(0, 10)}...`;
+                try {
+                  const cands = await searchPlaceCandidates(cleanTitle);
+                  const best = cands.find(c => c.distMeters <= 80000);
+                  if (best) {
+                    lat = best.lat;
+                    lng = best.lng;
+                  }
+                } catch {}
+              } else {
+                smartPasteImportProgress.value = `正在寫入 (${i + 1}/${itemsToImport.length})...`;
+              }
+
+              const cleanTime = /^\d{2}:\d{2}$/.test(String(raw.time || '')) ? String(raw.time) : '10:00';
+              const cleanCat = categories.includes(raw.category) ? raw.category : inferCategoryFromText(`${cleanTitle} ${raw.note || ''}`);
+              const cleanVoucher = sanitizeExternalUrl(raw.voucherUrl);
+              const cleanBooking = ['無', '需預約', '已訂票'].includes(raw.bookingStatus)
+                ? raw.bookingStatus
+                : inferBookingStatusFromText(`${cleanTitle} ${raw.note || ''}`, cleanVoucher);
+
+              activeTrip.value.itinerary.push({
+                id: 'it-ai-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 5),
+                day: targetDay,
+                time: cleanTime,
+                category: cleanCat,
+                bookingStatus: cleanBooking,
+                voucherUrl: cleanVoucher,
+                title: cleanTitle,
+                note: String(raw.note || '').trim(),
+                lat,
+                lng
+              });
+              addedCount++;
+            }
+
+            if (firstDayImported !== null) {
+              selectedDay.value = firstDayImported;
+            }
+            await persistActiveTrip();
+            return addedCount;
+          } finally {
+            isImportingDrafts.value = false;
+            smartPasteImportProgress.value = '匯入中...';
+          }
+        };
+
+        const importParsedDrafts = async () => {
+          const chosen = parsedDraftItems.value.filter(i => i.selected && (i.title || '').trim());
+          if (!chosen.length) return;
+          const count = await importItemsBatchToTrip(chosen, smartPasteAutoGeocode.value);
+          if (count > 0) {
+            parsedDraftItems.value = [];
+            smartPasteText.value = '';
+            assistantModal.value.open = false;
+            activeTab.value = 'itinerary';
+            showToast(`已成功匯入 ${count} 筆行程！`, 'fa-solid fa-circle-check');
+          }
+        };
+
+        // --- MODE B: GEMINI AI ASSISTANT (BYOK IN LOCALSTORAGE) ---
+        const saveGeminiApiKey = () => {
+          const clean = (geminiKeyInput.value || '').trim();
+          if (!clean) {
+            showToast('請先貼上 Gemini API Key', 'fa-solid fa-circle-exclamation');
+            return;
+          }
+          geminiApiKey.value = clean;
+          showAiKeyConfig.value = false;
+          try { localStorage.setItem(GEMINI_KEY_STORAGE, clean); } catch {}
+          showToast('已在本機啟用 Gemini AI 小助手！', 'fa-solid fa-sparkles');
+        };
+
+        const clearGeminiApiKey = () => {
+          geminiApiKey.value = '';
+          geminiKeyInput.value = '';
+          try { localStorage.removeItem(GEMINI_KEY_STORAGE); } catch {}
+          showToast('已從本機清除 API Key');
+        };
+
+        const persistGeminiModel = () => {
+          try { localStorage.setItem(GEMINI_MODEL_STORAGE, geminiModel.value); } catch {}
+        };
+
+        const aiQuickPrompts = computed(() => [
+          {
+            label: `檢查 Day ${selectedDay.value} 動線順不順路`,
+            prompt: `請幫我檢查我目前 Day ${selectedDay.value} 的行程順序順不順路、時間會不會太趕？如果有建議調整或順路補充的點，請一併提供。`
+          },
+          {
+            label: `推薦 Day ${selectedDay.value} 附近雨備咖啡廳`,
+            prompt: `請根據我 Day ${selectedDay.value} 的景點位置，推薦 2～3 間附近有特色的室內雨備咖啡廳或餐廳，讓我可以直接加入行程。`
+          },
+          {
+            label: `規劃一天 ${activeTrip.value?.destinationName || '當地'} 慢旅`,
+            prompt: `請幫我規劃一天 ${activeTrip.value?.destinationName || '當地'} 的輕鬆慢旅行程（約 4～5 站，安排在 Day ${selectedDay.value}），附上時間與備註。`
+          }
+        ]);
+
+        const extractAiJsonItems = (rawReply) => {
+          const text = String(rawReply || '');
+          const fenceRegex = /```(?:json)?\s*([\s\S]*?)```/gi;
+          let match;
+          let items = [];
+          let cleanedText = text;
+          while ((match = fenceRegex.exec(text)) !== null) {
+            try {
+              const parsed = JSON.parse(match[1].trim());
+              const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : []);
+              if (arr.length > 0 && arr.every(x => x && typeof x === 'object' && x.title)) {
+                items = arr.map(x => ({
+                  day: Math.min(14, Math.max(1, Number(x.day) || selectedDay.value || 1)),
+                  time: /^\d{2}:\d{2}$/.test(String(x.time || '')) ? String(x.time) : '11:00',
+                  category: categories.includes(x.category) ? x.category : inferCategoryFromText(`${x.title} ${x.note || ''}`),
+                  bookingStatus: ['無', '需預約', '已訂票'].includes(x.bookingStatus) ? x.bookingStatus : '無',
+                  voucherUrl: sanitizeExternalUrl(x.voucherUrl || ''),
+                  title: String(x.title).trim(),
+                  note: String(x.note || '').trim(),
+                  _added: false
+                }));
+                cleanedText = cleanedText.replace(match[0], '').trim();
+              }
+            } catch {}
+          }
+          return { displayText: cleanedText || '已為你整理好以下行程建議，點擊即可直接加入行程表：', items };
+        };
+
+        const callGeminiApi = async (userPrompt, forceExtractOnly = false) => {
+          const key = (geminiApiKey.value || '').trim();
+          if (!key) {
+            showAiKeyConfig.value = true;
+            showToast('請先貼上自己的免費 Gemini API Key', 'fa-solid fa-key');
+            return null;
+          }
+          const trip = activeTrip.value;
+          const dayItemsText = currentDayItems.value.length
+            ? currentDayItems.value.map((it, i) => `${i + 1}. ${it.time} [${it.category}] ${it.title}${it.note ? ' (' + it.note + ')' : ''}`).join('\n')
+            : '（目前尚未安排景點）';
+
+          const systemInstruction = [
+            `你是「全球旅伴」App 內建的繁體中文旅遊規劃小助手。`,
+            `目前旅程：${trip?.destinationName || ''}（${trip?.countryNameZh || ''}），出發日 ${trip?.startDate || ''}，共 ${trip?.days?.length || 1} 天，目前檢視 Day ${selectedDay.value}（${getDayDateLabel(selectedDay.value)}）。`,
+            `目前 Day ${selectedDay.value} 已排行程：\n${dayItemsText}`,
+            forceExtractOnly
+              ? `請把使用者提供的雜亂文字完整拆解為行程清單，用簡短一句話說明拆解結果，並在回覆最後附上一個 \`\`\`json ... \`\`\` 陣列。`
+              : `請用精簡親切的繁體中文回答。只要你的回覆包含「具體推薦的景點/餐廳」或「幫使用者整理的行程」，請務必在回覆最後附上一個標準 \`\`\`json ... \`\`\` 陣列，讓使用者能一鍵加入行程表。`,
+            `JSON 陣列每個物件欄位格式固定為：{"day":1,"time":"10:30","category":"美食|景點|購物|交通|住宿","title":"地點名稱(盡量附當地或英文名方便定位)","note":"簡短亮點或提醒","bookingStatus":"無|需預約|已訂票","voucherUrl":""}。`
+          ].join('\n');
+
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel.value)}:generateContent?key=${encodeURIComponent(key)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+              generationConfig: { temperature: 0.45 }
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          }
+          const rawText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+          if (!rawText) throw new Error('模型未回傳文字內容');
+          return rawText;
+        };
+
+        const sendAiPrompt = async (presetPrompt = null) => {
+          const prompt = String(presetPrompt !== null ? presetPrompt : aiInputText.value).trim();
+          if (!prompt || isAiLoading.value) return;
+          if (!geminiApiKey.value) {
+            showAiKeyConfig.value = true;
+            showToast('請先在上方貼上免費 Gemini API Key', 'fa-solid fa-key');
+            return;
+          }
+          blurActiveInput();
+          if (presetPrompt === null) aiInputText.value = '';
+
+          aiMessages.value.push({ id: 'u-' + Date.now(), role: 'user', text: prompt, items: [] });
+          isAiLoading.value = true;
+          try {
+            const reply = await callGeminiApi(prompt, false);
+            if (reply) {
+              const { displayText, items } = extractAiJsonItems(reply);
+              aiMessages.value.push({ id: 'a-' + Date.now(), role: 'assistant', text: displayText, items });
+            }
+          } catch (err) {
+            console.error('Gemini AI error:', err);
+            aiMessages.value.push({
+              id: 'e-' + Date.now(),
+              role: 'assistant',
+              text: `連線失敗：${err.message}\n（請確認 API Key 是否正確、額度是否足夠，或切換模型後再試）`,
+              items: []
+            });
+          } finally {
+            isAiLoading.value = false;
+          }
+        };
+
+        const parseTextWithGeminiAi = async () => {
+          if (!smartPasteText.value.trim() || isAiLoading.value) return;
+          isAiLoading.value = true;
+          try {
+            const reply = await callGeminiApi(`請幫我把以下文字整理成結構化行程 JSON：\n\n${smartPasteText.value}`, true);
+            if (reply) {
+              const { items } = extractAiJsonItems(reply);
+              if (items.length > 0) {
+                parsedDraftItems.value = items.map((it, idx) => ({
+                  ...it,
+                  _uid: 'ai-dr-' + Date.now() + '-' + idx,
+                  selected: true,
+                  lat: null,
+                  lng: null
+                }));
+                showToast(`Gemini AI 已深度解析出 ${items.length} 筆行程！`, 'fa-solid fa-sparkles');
+              } else {
+                showToast('AI 未辨識出行程項目，已改用內建規則解析', 'fa-solid fa-circle-info');
+                runSmartPasteParse();
+              }
+            }
+          } catch (err) {
+            showToast(`AI 解析失敗：${err.message}`, 'fa-solid fa-circle-exclamation');
+          } finally {
+            isAiLoading.value = false;
+          }
+        };
+
+        const addSingleAiItemToTrip = async (ait) => {
+          if (!ait || ait._added) return;
+          const count = await importItemsBatchToTrip([ait], true);
+          if (count > 0) {
+            ait._added = true;
+            showToast(`已加入 Day ${ait.day}「${ait.title}」！`, 'fa-solid fa-circle-check');
+          }
+        };
+
+        const addAllAiItemsToTrip = async (items) => {
+          const pending = (items || []).filter(i => !i._added);
+          if (!pending.length) {
+            showToast('這批建議已全部加入行程囉！');
+            return;
+          }
+          const count = await importItemsBatchToTrip(pending, true);
+          if (count > 0) {
+            pending.forEach(i => { i._added = true; });
+            showToast(`已批次加入 ${count} 筆 AI 行程並定位！`, 'fa-solid fa-circle-check');
+          }
+        };
+
         const handleKeydown = (e) => {
           if (e.key !== 'Escape') return;
           if (bigCard.value.open) { bigCard.value.open = false; return; }
           if (printModal.value.open) { closePrintModal(); return; }
           if (confirmModal.value.open) { confirmModal.value.open = false; return; }
+          if (assistantModal.value.open) { assistantModal.value.open = false; return; }
           if (tripEditModal.value.open) { tripEditModal.value.open = false; return; }
           if (tripDuplicateModal.value.open) { tripDuplicateModal.value.open = false; return; }
           if (expenseModal.value.open) { expenseModal.value.open = false; return; }
@@ -10187,6 +11820,7 @@
 
         onUnmounted(() => {
           destroyPickerMap();
+          destroyTimelineSortable();
           revokeReadyPdf();
           if (unsubTrips) unsubTrips();
           if (unsubAuth) unsubAuth();
@@ -10438,6 +12072,50 @@
           openBudgetEdit,
           saveBudgetSetting,
           confirmMarkSettlementPaid,
+          sanitizeExternalUrl,
+          getVoucherMeta,
+          ticketOwnerOptions,
+          getRowOwnerChoices,
+          getRecordTickets,
+          addTicketRow,
+          addAllCompanionTicketRows,
+          removeTicketRow,
+          onItineraryVoucherChange,
+          voucherFilterOwner,
+          voucherFilterOwners,
+          allTripVouchers,
+          filteredTripVouchers,
+          timelineListRef,
+          timelineSortVersion,
+          assistantModal,
+          openAssistantModal,
+          smartPasteText,
+          smartPasteDefaultDay,
+          smartPasteAutoGeocode,
+          parsedDraftItems,
+          selectedDraftCount,
+          draftDayOptions,
+          isImportingDrafts,
+          smartPasteImportProgress,
+          toggleAllParsedDrafts,
+          fillSmartPasteSample,
+          runSmartPasteParse,
+          importParsedDrafts,
+          geminiApiKey,
+          geminiKeyInput,
+          geminiModel,
+          showAiKeyConfig,
+          aiInputText,
+          aiMessages,
+          isAiLoading,
+          aiQuickPrompts,
+          saveGeminiApiKey,
+          clearGeminiApiKey,
+          persistGeminiModel,
+          sendAiPrompt,
+          parseTextWithGeminiAi,
+          addSingleAiItemToTrip,
+          addAllAiItemsToTrip,
           toast,
           confirmModal,
           openConfirm,
