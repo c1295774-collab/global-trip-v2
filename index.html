@@ -424,6 +424,33 @@
       color: #020617;
       font-size: 12.5px;
     }
+    .rich-map-num.is-day-tag {
+      min-width: 28px;
+      height: 19px;
+      padding: 0 5px;
+      font-size: 9.5px;
+      letter-spacing: -0.02em;
+    }
+    .custom-day-pill-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      height: 26px;
+      padding: 0 6px;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.32);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .custom-day-pill-pin.active-pin {
+      transform: scale(1.2);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.45);
+    }
 
     /* iOS-style Pulsing GPS Blue Dot */
     .user-gps-marker {
@@ -2315,28 +2342,60 @@
                   </div>
                   </div>
 
-                  <!-- Adjacent Route Leg Distance Connector -->
+                  <!-- Adjacent Route Leg Distance & Custom Transit Mode / Note Connector (v18) -->
                 <div
-                  v-if="idx < currentDayItems.length - 1 && getLegInfo(item, currentDayItems[idx + 1])"
-                  class="relative my-2 pl-1 flex items-center justify-between gap-2"
+                  v-if="idx < currentDayItems.length - 1 && (getLegInfo(item, currentDayItems[idx + 1]) || !isReadOnlyMode)"
+                  class="relative my-2 pl-1 flex items-center justify-between gap-2 flex-wrap"
                 >
-                  <div
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-semibold shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
-                    :class="getLegInfo(item, currentDayItems[idx + 1]).isFar
-                      ? 'bg-amber-50/95 border-amber-200 text-amber-800'
-                      : 'bg-white/90 border-slate-200/80 text-slate-600'"
-                  >
-                    <i
-                      :class="getLegInfo(item, currentDayItems[idx + 1]).icon"
-                      :style="getLegInfo(item, currentDayItems[idx + 1]).isFar ? {} : { color: activeTheme.primary }"
-                    ></i>
-                    <span>{{ getLegInfo(item, currentDayItems[idx + 1]).summary }}</span>
-                    <span v-if="getLegInfo(item, currentDayItems[idx + 1]).isFar" class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-200/70 text-amber-900">
-                      拉車提醒
-                    </span>
+                  <div class="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
+                    <button
+                      type="button"
+                      @click="!isReadOnlyMode && openTransitModal(item, currentDayItems[idx + 1])"
+                      :disabled="isReadOnlyMode"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-semibold shadow-[0_1px_4px_rgba(15,23,42,0.03)] transition max-w-full text-left"
+                      :class="[
+                        !isReadOnlyMode ? 'hover:shadow-sm active:scale-[0.98] cursor-pointer' : 'cursor-default',
+                        getLegInfo(item, currentDayItems[idx + 1])?.hasCustom
+                          ? 'bg-sky-50/95 border-sky-200 text-sky-900'
+                          : (getLegInfo(item, currentDayItems[idx + 1])?.isFar
+                            ? 'bg-amber-50/95 border-amber-200 text-amber-800'
+                            : 'bg-white/90 border-slate-200/80 text-slate-600')
+                      ]"
+                      :title="isReadOnlyMode ? '' : '點擊自訂這段交通方式與乘車筆記'"
+                    >
+                      <template v-if="getLegInfo(item, currentDayItems[idx + 1])">
+                        <i
+                          :class="getLegInfo(item, currentDayItems[idx + 1]).icon"
+                          class="shrink-0"
+                          :style="getLegInfo(item, currentDayItems[idx + 1]).hasCustom ? { color: getLegInfo(item, currentDayItems[idx + 1]).modeColor || activeTheme.primary } : (getLegInfo(item, currentDayItems[idx + 1]).isFar ? {} : { color: activeTheme.primary })"
+                        ></i>
+                        <span v-if="getLegInfo(item, currentDayItems[idx + 1]).modeLabel" class="font-bold shrink-0">
+                          {{ getLegInfo(item, currentDayItems[idx + 1]).modeLabel }}
+                        </span>
+                        <span v-if="getLegInfo(item, currentDayItems[idx + 1]).customNote" class="truncate max-w-[180px] sm:max-w-[230px] font-bold text-slate-800">
+                          {{ getLegInfo(item, currentDayItems[idx + 1]).customNote }}
+                        </span>
+                        <span
+                          v-if="getLegInfo(item, currentDayItems[idx + 1]).summary"
+                          class="truncate"
+                          :class="getLegInfo(item, currentDayItems[idx + 1]).customNote ? 'text-[9.5px] opacity-75' : ''"
+                        >
+                          {{ getLegInfo(item, currentDayItems[idx + 1]).customNote ? '· ' + getLegInfo(item, currentDayItems[idx + 1]).distOnly : getLegInfo(item, currentDayItems[idx + 1]).summary }}
+                        </span>
+                        <span v-if="getLegInfo(item, currentDayItems[idx + 1]).isFar && !getLegInfo(item, currentDayItems[idx + 1]).hasCustom" class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-200/70 text-amber-900 shrink-0">
+                          拉車提醒
+                        </span>
+                      </template>
+                      <template v-else>
+                        <i class="fa-solid fa-route text-[9px] text-slate-400"></i>
+                        <span class="text-slate-400">+ 記錄這段交通方式與筆記</span>
+                      </template>
+                      <i v-if="!isReadOnlyMode" class="fa-solid fa-pen text-[8px] opacity-45 shrink-0 ml-0.5"></i>
+                    </button>
                   </div>
 
                   <a
+                    v-if="getLegInfo(item, currentDayItems[idx + 1])?.routeUrl"
                     :href="getLegInfo(item, currentDayItems[idx + 1]).routeUrl"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -2372,14 +2431,30 @@
 
             <!-- Top Floating Split-Map Status Bar -->
             <div class="absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
-              <div class="pointer-events-auto bg-white/94 backdrop-blur-md rounded-2xl px-3.5 py-2 shadow-md border border-slate-200/75 flex items-center gap-2 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ backgroundColor: activeTheme.primary }"></span>
+              <div class="pointer-events-auto bg-white/94 backdrop-blur-md rounded-2xl px-3 py-1.5 shadow-md border border-slate-200/75 flex items-center gap-2 min-w-0">
+                <span
+                  class="w-2.5 h-2.5 rounded-full shrink-0"
+                  :style="{ backgroundColor: mapShowAllDays ? '#2563EB' : activeTheme.primary }"
+                ></span>
                 <span class="text-xs font-bold text-slate-800 truncate">
-                  Day {{ selectedDay }} 連動地圖 · {{ mapItems.length }} 站
+                  <template v-if="mapShowAllDays">全行程分色總覽 · {{ allMappedItems.length }} 站</template>
+                  <template v-else>Day {{ selectedDay }} 連動地圖 · {{ mapItems.length }} 站</template>
                 </span>
-                <span v-if="currentDayTotalDistanceText" class="text-[11px] font-semibold text-slate-500 border-l border-slate-200 pl-2 shrink-0">
+                <span v-if="!mapShowAllDays && currentDayTotalDistanceText" class="text-[11px] font-semibold text-slate-500 border-l border-slate-200 pl-2 shrink-0">
                   總距約 {{ currentDayTotalDistanceText }}
                 </span>
+                <button
+                  type="button"
+                  @click="toggleMapAllDays"
+                  class="ml-1 shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition active:scale-95 flex items-center gap-1"
+                  :class="mapShowAllDays
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'"
+                  title="切換顯示全部天數分色路線或僅看當天"
+                >
+                  <i class="fa-solid fa-palette text-[9px]"></i>
+                  <span>{{ mapShowAllDays ? '切回當天' : '全部天數' }}</span>
+                </button>
               </div>
 
               <div class="pointer-events-auto flex items-center gap-1.5 shrink-0">
@@ -2398,6 +2473,24 @@
                 >
                   <i class="fa-solid fa-up-right-and-down-left-from-center text-[10px]"></i>
                   <span>全螢幕</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Split-Map All-Days Color Legend Strip -->
+            <div v-if="mapShowAllDays && sortedDays.length > 1" class="absolute top-14 left-3 right-3 z-30 pointer-events-none">
+              <div class="pointer-events-auto inline-flex items-center gap-1.5 flex-wrap bg-white/92 backdrop-blur-md rounded-xl px-2.5 py-1.5 shadow-sm border border-slate-200/80 max-w-full">
+                <button
+                  type="button"
+                  v-for="day in sortedDays"
+                  :key="'sp-leg-' + day"
+                  @click="selectSingleMapDay(day)"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-[10px] font-bold text-slate-700 transition active:scale-95"
+                  :title="`點擊切回只看 Day ${day}`"
+                >
+                  <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: getDayRouteColor(day) }"></span>
+                  <span>D{{ day }}</span>
+                  <span class="text-slate-400 font-normal">({{ getDayCount(day) }})</span>
                 </button>
               </div>
             </div>
@@ -2467,22 +2560,42 @@
 
       <!-- Top Floating Controls -->
       <div v-if="activeTrip" class="absolute top-3 left-3 right-3 z-30 flex flex-col gap-2 pointer-events-none">
-        <!-- Day Switcher Pills -->
+        <!-- Day Switcher Pills (Includes All-Days Color-Coded Overview Pill) -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto pb-0.5">
+          <button
+            type="button"
+            @click="enableMapAllDays()"
+            :class="mapShowAllDays
+              ? 'bg-slate-900 text-white shadow-md border-slate-900'
+              : 'bg-white/95 text-slate-700 shadow-sm border-slate-200/70 hover:bg-white'"
+            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border backdrop-blur-md transition active:scale-95 flex items-center gap-1.5"
+          >
+            <i class="fa-solid fa-palette text-[10px]" :class="mapShowAllDays ? 'text-amber-300' : 'text-theme-primary'"></i>
+            <span>全部天數</span>
+            <span :class="mapShowAllDays ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'" class="text-[10px] px-1.5 py-0.2 rounded-full">
+              {{ allMappedItems.length }}
+            </span>
+          </button>
+
           <button
             v-for="day in sortedDays"
             :key="'map-day-' + day"
-            @click="selectedDay = day"
-            :style="selectedDay === day ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' } : {}"
-            :class="selectedDay === day ? 'shadow-md' : 'bg-white/95 text-slate-700 shadow-sm border border-slate-200/60'"
+            @click="selectSingleMapDay(day)"
+            :style="!mapShowAllDays && selectedDay === day ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' } : {}"
+            :class="!mapShowAllDays && selectedDay === day ? 'shadow-md' : 'bg-white/95 text-slate-700 shadow-sm border border-slate-200/60'"
             class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold backdrop-blur-md transition active:scale-95 flex items-center gap-1.5"
           >
-            <i class="fa-solid fa-location-dot text-[10px]" :style="{ color: selectedDay === day ? activeTheme.accent : activeTheme.primary }"></i>
+            <span
+              v-if="mapShowAllDays"
+              class="w-2.5 h-2.5 rounded-full shrink-0 shadow-sm border border-white"
+              :style="{ backgroundColor: getDayRouteColor(day) }"
+            ></span>
+            <i v-else class="fa-solid fa-location-dot text-[10px]" :style="{ color: selectedDay === day ? activeTheme.accent : activeTheme.primary }"></i>
             <span>Day {{ day }}</span>
-            <span :class="selectedDay === day ? 'opacity-80' : 'text-slate-400'" class="text-[10px]">
+            <span :class="!mapShowAllDays && selectedDay === day ? 'opacity-80' : 'text-slate-400'" class="text-[10px]">
               {{ getDayDateLabel(day).split(' ')[0] }}
             </span>
-            <span :class="selectedDay === day ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'" class="text-[10px] px-1.5 py-0.2 rounded-full">
+            <span :class="!mapShowAllDays && selectedDay === day ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'" class="text-[10px] px-1.5 py-0.2 rounded-full">
               {{ getDayCount(day) }}
             </span>
           </button>
@@ -2512,8 +2625,11 @@
         </div>
       </div>
 
-      <!-- Right-Side Floating Map Action Buttons -->
-      <div class="absolute right-3 bottom-40 z-30 flex flex-col gap-2">
+      <!-- Right-Side Floating Map Action Buttons (Auto-lifts when Half-Screen Drawer opens) -->
+      <div
+        class="absolute right-3 z-30 flex flex-col gap-2 transition-all duration-300"
+        :class="mapSheetExpanded ? 'bottom-[50%]' : 'bottom-44'"
+      >
         <button
           type="button"
           @click="toggleMapRichMarkers"
@@ -2564,79 +2680,292 @@
         </button>
       </div>
 
-      <!-- Bottom Horizontal Scrollable Carousel -->
-      <div v-if="activeTrip" class="absolute bottom-3 left-0 right-0 z-30 px-3 pointer-events-none">
-        <div v-if="mapItems.length === 0" class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg text-center mx-1 border border-slate-100">
-          <p class="text-xs text-slate-600 font-semibold">Day {{ selectedDay }} 尚無含座標的景點（地圖已定位至 {{ activeTrip.destinationName }}）</p>
-          <button v-if="!isReadOnlyMode" @click="activeTab = 'itinerary'; openItineraryModal()" class="btn-theme-primary mt-2 px-3.5 py-1.5 rounded-xl text-[11px] font-semibold">
-            + 新增行程並自動釘選
-          </button>
-        </div>
+      <!-- Bottom Area: Collapsed Carousel + Expandable Half-Screen List Drawer (v18) -->
+      <template v-if="activeTrip">
+        <!-- COLLAPSED MODE: Handle Pill + Horizontal Scrollable Carousel -->
+        <div v-if="!mapSheetExpanded" class="absolute bottom-3 left-0 right-0 z-30 px-3 pointer-events-none space-y-2">
+          <!-- Half-Screen Drawer Expand Pill -->
+          <div v-if="displayedMapItems.length > 0 || pocketMapItems.length > 0" class="flex justify-center">
+            <button
+              type="button"
+              @click="toggleMapSheet(true)"
+              class="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-900 text-white text-[11px] font-bold shadow-lg border border-white/15 backdrop-blur-md active:scale-95 transition"
+            >
+              <i class="fa-solid fa-chevron-up text-[9px] text-amber-300"></i>
+              <span>展開半螢幕清單</span>
+              <span class="px-1.5 py-0.2 rounded-full bg-white/18 text-[10px]">
+                {{ displayedMapItems.length }} 站<template v-if="pocketMapItems.length"> · ★{{ pocketMapItems.length }}</template>
+              </span>
+            </button>
+          </div>
 
-        <div v-else ref="carouselRef" class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1 pointer-events-auto">
-          <div
-            v-for="(item, index) in mapItems"
-            :key="'card-' + item.id"
-            @click="focusMapItem(item, false)"
-            :style="selectedMapItemId === item.id ? { boxShadow: `0 0 0 2px ${activeTheme.primary}` } : {}"
-            class="shrink-0 w-[265px] snap-center rounded-2xl p-3.5 shadow-lg bg-white/95 backdrop-blur-md border border-slate-100 transition cursor-pointer"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                <span class="w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shadow-sm" :style="{ backgroundColor: activeTheme.primary }">
-                  {{ index + 1 }}
-                </span>
-                <span class="text-[11px] font-bold text-slate-600">{{ item.time }}</span>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <span v-if="getDistanceText(item)" class="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md flex items-center gap-1">
-                  <i class="fa-solid fa-person-walking text-[9px]"></i>
-                  {{ getDistanceText(item) }}
-                </span>
-                <span :class="categoryConfig[item.category]?.badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-md">
-                  {{ item.category }}
-                </span>
-              </div>
-            </div>
+          <div v-if="displayedMapItems.length === 0" class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg text-center mx-1 border border-slate-100">
+            <p class="text-xs text-slate-600 font-semibold">
+              {{ mapShowAllDays ? '整趟旅程尚無含座標的景點' : `Day ${selectedDay} 尚無含座標的景點` }}（地圖已定位至 {{ activeTrip.destinationName }}）
+            </p>
+            <button v-if="!isReadOnlyMode" @click="activeTab = 'itinerary'; openItineraryModal()" class="btn-theme-primary mt-2 px-3.5 py-1.5 rounded-xl text-[11px] font-semibold">
+              + 新增行程並自動釘選
+            </button>
+          </div>
 
-            <div class="flex items-center gap-2.5 mt-2">
-              <div
-                class="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 flex items-center justify-center"
-                :style="getSpotThumbUrl(item) ? { backgroundColor: '#F1F5F9' } : { backgroundColor: activeTheme.primarySoft }"
-              >
-                <img
-                  v-if="getSpotThumbUrl(item)"
-                  :src="getSpotThumbUrl(item)"
-                  :alt="item.title"
-                  loading="lazy"
-                  referrerpolicy="no-referrer"
-                  @error="onSpotThumbError(item)"
-                  class="w-full h-full object-cover"
-                />
-                <i v-else :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-sm" :style="{ color: categoryConfig[item.category]?.dot || activeTheme.primary }"></i>
+          <div v-else ref="carouselRef" class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory py-1 pointer-events-auto">
+            <div
+              v-for="(item, index) in displayedMapItems"
+              :key="'card-' + item.id"
+              @click="focusMapItem(item, false)"
+              :style="selectedMapItemId === item.id ? { boxShadow: `0 0 0 2px ${mapShowAllDays ? item.dayColor : activeTheme.primary}` } : {}"
+              class="shrink-0 w-[265px] snap-center rounded-2xl p-3.5 shadow-lg bg-white/95 backdrop-blur-md border border-slate-100 transition cursor-pointer"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span
+                    class="h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shadow-sm"
+                    :class="mapShowAllDays ? 'px-2' : 'w-5'"
+                    :style="{ backgroundColor: mapShowAllDays ? item.dayColor : activeTheme.primary }"
+                  >
+                    {{ mapShowAllDays ? `D${item.day}-${item.dayOrder}` : item.dayOrder }}
+                  </span>
+                  <span class="text-[11px] font-bold text-slate-600">{{ item.time }}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span v-if="getDistanceText(item)" class="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md flex items-center gap-1">
+                    <i class="fa-solid fa-person-walking text-[9px]"></i>
+                    {{ getDistanceText(item) }}
+                  </span>
+                  <span :class="categoryConfig[item.category]?.badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-md">
+                    {{ item.category }}
+                  </span>
+                </div>
               </div>
-              <div class="min-w-0 flex-1">
-                <h4 class="text-sm font-bold text-slate-800 truncate">{{ item.title }}</h4>
-                <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ item.note || '點擊卡片飛躍至地圖位置' }}</p>
-              </div>
-            </div>
 
-            <div class="mt-2.5 flex items-center justify-between gap-2">
-              <span class="text-[10px] text-slate-400 font-mono">{{ Number(item.lat).toFixed(4) }}, {{ Number(item.lng).toFixed(4) }}</span>
-              <a
-                :href="getGoogleMapsUrl(item)"
-                target="_blank"
-                rel="noopener noreferrer"
-                @click.stop
-                class="btn-theme-primary px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition"
-              >
-                <i class="fa-solid fa-diamond-turn-right"></i>
-                <span>Google 導航</span>
-              </a>
+              <div class="flex items-center gap-2.5 mt-2">
+                <div
+                  class="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 flex items-center justify-center"
+                  :style="getSpotThumbUrl(item) ? { backgroundColor: '#F1F5F9' } : { backgroundColor: activeTheme.primarySoft }"
+                >
+                  <img
+                    v-if="getSpotThumbUrl(item)"
+                    :src="getSpotThumbUrl(item)"
+                    :alt="item.title"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    @error="onSpotThumbError(item)"
+                    class="w-full h-full object-cover"
+                  />
+                  <i v-else :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-sm" :style="{ color: mapShowAllDays ? item.dayColor : (categoryConfig[item.category]?.dot || activeTheme.primary) }"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h4 class="text-sm font-bold text-slate-800 truncate">{{ item.title }}</h4>
+                  <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ item.note || '點擊卡片飛躍至地圖位置' }}</p>
+                </div>
+              </div>
+
+              <div class="mt-2.5 flex items-center justify-between gap-2">
+                <span class="text-[10px] text-slate-400 font-mono">{{ Number(item.lat).toFixed(4) }}, {{ Number(item.lng).toFixed(4) }}</span>
+                <a
+                  :href="getGoogleMapsUrl(item)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @click.stop
+                  class="btn-theme-primary px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition"
+                >
+                  <i class="fa-solid fa-diamond-turn-right"></i>
+                  <span>Google 導航</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+
+        <!-- EXPANDED MODE: Half-Screen Interactive List Drawer (Top Half Live Map + Bottom Half Scrollable List) -->
+        <div
+          v-else
+          class="absolute inset-x-0 bottom-0 h-[48%] z-30 bg-white/96 backdrop-blur-md rounded-t-[26px] shadow-[0_-10px_32px_rgba(15,23,42,0.18)] border-t border-slate-200/90 flex flex-col overflow-hidden"
+        >
+          <!-- Drawer Top Grab Handle + Header -->
+          <div class="shrink-0 px-4 pt-2 pb-2.5 border-b border-slate-100 bg-white/95">
+            <button
+              type="button"
+              @click="toggleMapSheet(false)"
+              class="w-full flex justify-center py-1 group"
+              title="收合半螢幕清單"
+            >
+              <span class="w-11 h-1.5 rounded-full bg-slate-300 group-hover:bg-slate-400 transition"></span>
+            </button>
+
+            <div class="flex items-center justify-between gap-2 mt-1">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold text-slate-900 truncate">
+                  {{ mapShowAllDays ? '全部天數分色清單' : `Day ${selectedDay} 地圖清單` }}
+                </span>
+                <!-- Mini Itinerary vs Pocket Switch -->
+                <div v-if="pocketMapItems.length > 0" class="inline-flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/70 shrink-0">
+                  <button
+                    type="button"
+                    @click="mapSheetTab = 'itinerary'"
+                    :style="mapSheetTab === 'itinerary' ? { backgroundColor: activeTheme.primary, color: '#FFFFFF' } : {}"
+                    :class="mapSheetTab === 'itinerary' ? 'shadow-sm' : 'text-slate-600'"
+                    class="px-2 py-0.5 rounded-lg text-[10px] font-bold transition"
+                  >
+                    行程 ({{ displayedMapItems.length }})
+                  </button>
+                  <button
+                    type="button"
+                    @click="mapSheetTab = 'pocket'"
+                    :class="mapSheetTab === 'pocket' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600'"
+                    class="px-2 py-0.5 rounded-lg text-[10px] font-bold transition"
+                  >
+                    口袋 ({{ pocketMapItems.length }})
+                  </button>
+                </div>
+                <span v-else class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
+                  {{ displayedMapItems.length }} 站
+                </span>
+              </div>
+
+              <button
+                type="button"
+                @click="toggleMapSheet(false)"
+                class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold active:scale-95 transition"
+              >
+                <i class="fa-solid fa-chevron-down text-[9px]"></i>
+                <span>收合</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Scrollable List Body -->
+          <div class="modal-sheet-scroll flex-1 overflow-y-auto px-3.5 py-2.5 space-y-2 no-scrollbar bg-[#FAF9F6]">
+            <!-- TAB A: Itinerary Stops List -->
+            <template v-if="mapSheetTab === 'itinerary' || pocketMapItems.length === 0">
+              <div v-if="displayedMapItems.length === 0" class="bg-white rounded-2xl p-6 text-center border border-dashed border-slate-300">
+                <p class="text-xs text-slate-500 font-semibold">目前沒有含座標的行程景點</p>
+              </div>
+
+              <div
+                v-for="item in displayedMapItems"
+                :key="'ms-it-' + item.id"
+                @click="focusMapItem(item, false)"
+                :style="selectedMapItemId === item.id ? { borderColor: mapShowAllDays ? item.dayColor : activeTheme.primary, boxShadow: `0 0 0 2px ${(mapShowAllDays ? item.dayColor : activeTheme.primary)}26` } : {}"
+                class="bg-white rounded-2xl p-2.5 border border-slate-200/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] flex items-center gap-2.5 cursor-pointer transition active:scale-[0.99]"
+              >
+                <!-- Left Badge or Photo Thumb -->
+                <div class="relative shrink-0">
+                  <div
+                    v-if="getSpotThumbUrl(item)"
+                    class="w-11 h-11 rounded-xl overflow-hidden border border-slate-200/80 bg-slate-100"
+                  >
+                    <img
+                      :src="getSpotThumbUrl(item)"
+                      :alt="item.title"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      @error="onSpotThumbError(item)"
+                      class="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div
+                    v-else
+                    class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-extrabold text-xs shadow-sm"
+                    :style="{ backgroundColor: mapShowAllDays ? item.dayColor : (categoryConfig[item.category]?.dot || activeTheme.primary) }"
+                  >
+                    {{ mapShowAllDays ? `D${item.day}` : item.dayOrder }}
+                  </div>
+                  <span
+                    v-if="getSpotThumbUrl(item)"
+                    class="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full border-2 border-white text-white text-[9px] font-extrabold flex items-center justify-center shadow-sm"
+                    :style="{ backgroundColor: mapShowAllDays ? item.dayColor : (categoryConfig[item.category]?.dot || activeTheme.primary) }"
+                  >
+                    {{ mapShowAllDays ? `D${item.day}` : item.dayOrder }}
+                  </span>
+                </div>
+
+                <!-- Center Details -->
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      v-if="mapShowAllDays"
+                      class="text-[9.5px] font-bold px-1.5 py-0.2 rounded text-white"
+                      :style="{ backgroundColor: item.dayColor }"
+                    >
+                      Day {{ item.day }} · #{{ item.dayOrder }}
+                    </span>
+                    <span class="text-[10.5px] font-mono font-bold text-slate-600">{{ item.time }}</span>
+                    <span :class="categoryConfig[item.category]?.badge" class="text-[9.5px] font-semibold px-1.5 py-0.2 rounded">
+                      {{ item.category }}
+                    </span>
+                    <span v-if="getDistanceText(item)" class="text-[9.5px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded">
+                      {{ getDistanceText(item) }}
+                    </span>
+                  </div>
+                  <div class="text-xs font-bold text-slate-900 truncate mt-0.5">{{ item.title }}</div>
+                  <div v-if="item.transitNote || item.note" class="text-[10px] text-slate-500 truncate mt-0.5">
+                    <span v-if="item.transitNote" class="text-sky-700 font-semibold mr-1.5">
+                      <i :class="getTransitModeMeta(item.transitMode).icon" class="text-[9px] mr-0.5"></i>{{ item.transitNote }}
+                    </span>
+                    <span v-if="item.note">{{ item.note }}</span>
+                  </div>
+                </div>
+
+                <!-- Right Quick Nav Button -->
+                <a
+                  :href="getGoogleMapsUrl(item)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @click.stop
+                  class="shrink-0 w-9 h-9 rounded-xl btn-theme-primary flex items-center justify-center active:scale-90 transition"
+                  title="開啟 Google Maps 導航"
+                >
+                  <i class="fa-solid fa-location-arrow text-xs"></i>
+                </a>
+              </div>
+            </template>
+
+            <!-- TAB B: Pocket Wish List Items on Map -->
+            <template v-else>
+              <div
+                v-for="pk in pocketMapItems"
+                :key="'ms-pk-' + pk.id"
+                @click="focusPocketOnMap(pk)"
+                class="bg-white rounded-2xl p-2.5 border border-amber-200/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] flex items-center gap-2.5 cursor-pointer transition active:scale-[0.99]"
+              >
+                <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-500 flex items-center justify-center shrink-0 overflow-hidden">
+                  <img v-if="getSpotThumbUrl(pk)" :src="getSpotThumbUrl(pk)" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
+                  <i v-else class="fa-solid fa-star text-sm"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800">★ 口袋</span>
+                    <span :class="categoryConfig[pk.category]?.badge" class="text-[9.5px] font-semibold px-1.5 py-0.2 rounded">{{ pk.category }}</span>
+                    <span v-if="getDistanceText(pk)" class="text-[9.5px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.2 rounded">{{ getDistanceText(pk) }}</span>
+                  </div>
+                  <div class="text-xs font-bold text-slate-900 truncate mt-0.5">{{ pk.title }}</div>
+                  <div v-if="pk.note" class="text-[10px] text-slate-500 truncate">{{ pk.note }}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0" @click.stop>
+                  <button
+                    v-if="!isReadOnlyMode"
+                    type="button"
+                    @click="schedulePocketItem(pk)"
+                    class="px-2.5 py-1.5 rounded-xl btn-theme-primary text-[10px] font-bold active:scale-95 transition"
+                  >
+                    +D{{ selectedDay }}
+                  </button>
+                  <a
+                    :href="getGoogleMapsUrl(pk)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center active:scale-90 transition"
+                    title="導航"
+                  >
+                    <i class="fa-solid fa-location-arrow text-[11px]"></i>
+                  </a>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
     </main>
 
     <!-- ========================================== -->
@@ -4226,6 +4555,32 @@
                   <span>複製唯讀檢視網址（給親友看 · 防誤刪 ?mode=view）</span>
                 </button>
 
+                <!-- Compact Single-Doc Cloud Storage Mini Bar -->
+                <div v-if="activeTripStorageStats" class="bg-slate-50 rounded-2xl p-3 border border-slate-200/70 space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-slate-700 flex items-center gap-1.5">
+                      <i class="fa-solid fa-hard-drive text-[10px]" :style="{ color: activeTheme.primary }"></i>
+                      <span>目前旅程雲端容量</span>
+                    </span>
+                    <span class="font-mono font-bold text-slate-800">
+                      {{ activeTripStorageStats.kbText }} / 1,024 KB
+                      <span
+                        class="ml-1 px-1.5 py-0.2 rounded text-[9.5px]"
+                        :class="activeTripStorageStats.badgeClass"
+                      >
+                        {{ activeTripStorageStats.percentText }}
+                      </span>
+                    </span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-200/90 overflow-hidden">
+                    <div
+                      class="h-full rounded-full transition-all duration-300"
+                      :class="activeTripStorageStats.barClass"
+                      :style="{ width: Math.max(2, activeTripStorageStats.percent) + '%' }"
+                    ></div>
+                  </div>
+                </div>
+
                 <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/70">
                   <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">雲端協作識別碼 (User ID)</div>
                   <div class="text-[11px] font-mono text-slate-600 break-all select-text">{{ currentUserId || '單機預覽模式' }}</div>
@@ -4243,6 +4598,45 @@
                 @change="onImportFileSelected"
                 class="hidden"
               />
+
+              <!-- 0. Cloud Single-Document Storage Capacity Card (雲端單檔容量條) -->
+              <div v-if="activeTripStorageStats" class="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <i class="fa-solid fa-database text-theme-primary"></i>
+                    <span>雲端單檔容量監控（Firestore 1 MB 上限）</span>
+                  </h4>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border" :class="activeTripStorageStats.badgeClass">
+                    {{ activeTripStorageStats.statusLabel }}
+                  </span>
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="flex items-baseline justify-between gap-2">
+                    <div class="text-xs font-mono font-bold text-slate-900">
+                      {{ activeTripStorageStats.kbText }} <span class="text-[11px] font-normal text-slate-400">/ 1,024 KB (1 MB)</span>
+                    </div>
+                    <div class="text-xs font-mono font-bold" :class="activeTripStorageStats.textClass">
+                      已使用 {{ activeTripStorageStats.percentText }}
+                    </div>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden border border-slate-200/60">
+                    <div
+                      class="h-full rounded-full transition-all duration-300"
+                      :class="activeTripStorageStats.barClass"
+                      :style="{ width: Math.max(2, activeTripStorageStats.percent) + '%' }"
+                    ></div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 flex-wrap text-[10px] text-slate-500 pt-0.5">
+                  <span>{{ activeTripStorageStats.breakdownText }}</span>
+                  <span class="font-mono text-slate-400">全房 {{ trips.length }} 趟合計 {{ activeTripStorageStats.roomTotalKbText }}</span>
+                </div>
+                <p class="text-[10px] text-slate-400 leading-relaxed">
+                  1 MB 為單一旅程文件上限（免費總空間為 1 GB）；圖片與憑證皆存網址不佔原檔空間，一般 7 天行程僅約 20～50 KB。
+                </p>
+              </div>
 
               <!-- 1. Export Backup Card -->
               <div class="rounded-2xl border border-slate-200/90 bg-[#FAF9F6] p-3.5 space-y-2.5">
@@ -5688,8 +6082,8 @@
                         <span class="text-xs font-bold text-slate-900">{{ it.title }}</span>
                       </div>
                       <p v-if="it.note" class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{{ it.note }}</p>
-                      <div v-if="idx < ov.items.length - 1 && getLegInfo(it, ov.items[idx + 1])" class="text-[10px] text-slate-400 mt-1">
-                        ↳ 往下一站：{{ getLegInfo(it, ov.items[idx + 1]).summary }}
+                      <div v-if="idx < ov.items.length - 1 && getLegInfo(it, ov.items[idx + 1])" class="text-[10px] text-slate-500 mt-1">
+                        ↳ 往下一站：<template v-if="getLegInfo(it, ov.items[idx + 1]).modeLabel"><strong>[{{ getLegInfo(it, ov.items[idx + 1]).modeLabel }}]</strong> </template><template v-if="getLegInfo(it, ov.items[idx + 1]).customNote"><strong class="text-slate-700">{{ getLegInfo(it, ov.items[idx + 1]).customNote }}</strong><template v-if="getLegInfo(it, ov.items[idx + 1]).distOnly">（{{ getLegInfo(it, ov.items[idx + 1]).distOnly }}）</template></template><template v-else>{{ getLegInfo(it, ov.items[idx + 1]).summary }}</template>
                       </div>
                     </div>
                   </div>
@@ -6539,6 +6933,106 @@
                 <i v-else class="fa-solid fa-star"></i>
                 <span>{{ isSavingPocket ? '正在定位與儲存...' : (pocketModal.isEdit ? '儲存口袋變更' : '收藏到口袋並標記地圖') }}</span>
               </button>
+            </form>
+          </div>
+        </transition>
+      </div>
+    </transition>
+
+    <!-- ========================================== -->
+    <!-- BOTTOM SHEET: PER-LEG TRANSIT MODE & NOTE  -->
+    <!-- ========================================== -->
+    <transition name="sheet-fade">
+      <div
+        v-if="transitModal.open && activeTrip"
+        @pointerdown="onBackdropPointerDown($event, 'transit')"
+        @click="onBackdropClick($event, 'transit')"
+        class="fixed sm:absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center sm:p-6"
+      >
+        <transition name="sheet-slide" appear>
+          <div
+            @pointerdown.stop
+            @touchstart.stop
+            @click.stop
+            class="modal-sheet-scroll w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-7 sm:pb-6 shadow-2xl max-h-[90%] overflow-y-auto no-scrollbar"
+          >
+            <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+            <div class="flex items-center justify-between gap-2 mb-3.5">
+              <div class="min-w-0">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <i class="fa-solid fa-route text-theme-primary"></i>
+                  <span>自訂這段交通方式與筆記</span>
+                </h3>
+                <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                  {{ transitModal.fromTitle }} ➔ {{ transitModal.toTitle }}
+                </p>
+              </div>
+              <button @click="transitModal.open = false" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <form @submit.prevent="saveTransitLeg" class="space-y-4">
+              <!-- Transport Mode Chips -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">選擇交通方式（同步影響 Google 路線模式）</label>
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    v-for="m in transitModeOptions"
+                    :key="'tm-' + (m.key || 'auto')"
+                    @click="transitForm.mode = m.key"
+                    class="py-2 px-2 rounded-xl border text-[11px] font-bold transition active:scale-95 flex flex-col items-center justify-center gap-1"
+                    :style="transitForm.mode === m.key
+                      ? { backgroundColor: activeTheme.primary, color: '#FFFFFF', borderColor: activeTheme.primary }
+                      : { backgroundColor: '#F8FAFC', color: '#475569', borderColor: '#E2E8F0' }"
+                  >
+                    <i :class="m.icon" class="text-xs"></i>
+                    <span class="leading-none">{{ m.shortLabel }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- One-line Transit Note -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">一行乘車筆記（選填）</label>
+                <input
+                  v-model="transitForm.note"
+                  type="text"
+                  maxlength="80"
+                  placeholder="例：BTS 淺綠線 3 站約 15 分、飯店接駁車整點發車、叫 Grab"
+                  class="w-full h-[42px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 text-xs font-medium text-slate-800 focus:outline-none focus:bg-white"
+                />
+                <!-- Quick Phrase Chips -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2">
+                  <button
+                    type="button"
+                    v-for="q in transitQuickNotes"
+                    :key="'tqn-' + q"
+                    @click="transitForm.note = q"
+                    class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold transition active:scale-95"
+                  >
+                    {{ q }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <button
+                  v-if="transitForm.mode || transitForm.note"
+                  type="button"
+                  @click="clearTransitLeg"
+                  class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold active:scale-95 transition shrink-0"
+                >
+                  恢復自動
+                </button>
+                <button
+                  type="submit"
+                  class="btn-theme-primary flex-1 py-3 rounded-xl text-xs font-bold active:scale-[0.98] transition"
+                >
+                  儲存這段交通設定
+                </button>
+              </div>
             </form>
           </div>
         </transition>
@@ -9240,7 +9734,7 @@
         });
 
         const itineraryModal = ref({ open: false, isEdit: false, editId: null, originalDay: 1 });
-        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', bookingStatus: '無', voucherUrl: '', tickets: [], photoUrl: '', title: '', note: '', lat: null, lng: null });
+        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', bookingStatus: '無', voucherUrl: '', tickets: [], photoUrl: '', transitMode: '', transitNote: '', title: '', note: '', lat: null, lng: null });
         const isGeocoding = ref(false);
 
         // Precision Location Picker & Dual-Engine Search State
@@ -9319,6 +9813,7 @@
             assistantModal.value.open = false;
             return;
           }
+          if (modalKey === 'transit') { transitModal.value.open = false; return; }
           if (modalKey === 'pocket') {
             if ((pocketForm.value.title || '').trim()) return;
             pocketModal.value.open = false;
@@ -9469,7 +9964,7 @@
               pnr: t.pnr || '',
               url: t.url || ''
             }));
-            itineraryForm.value = { bookingStatus: '無', voucherUrl: '', photoUrl: '', ...item, tickets: initTickets };
+            itineraryForm.value = { bookingStatus: '無', voucherUrl: '', photoUrl: '', transitMode: '', transitNote: '', ...item, tickets: initTickets };
             coordVerifiedLabel.value = hasCoordinatePair(item.lat, item.lng) ? '已儲存座標' : '';
           } else {
             const targetDay = presetDay ?? selectedDay.value;
@@ -9482,6 +9977,8 @@
               voucherUrl: '',
               tickets: [],
               photoUrl: '',
+              transitMode: '',
+              transitNote: '',
               title: '',
               note: '',
               lat: null,
@@ -9993,6 +10490,7 @@
             showToast('此景點尚未設定座標，請在地圖上落點或貼上 Google Maps 網址', 'fa-solid fa-circle-info');
             return;
           }
+          mapShowAllDays.value = false;
           selectedDay.value = item.day;
           if (isDesktopSplit.value && activeTab.value === 'itinerary') {
             nextTick(() => {
@@ -10048,14 +10546,71 @@
         const currentMapStyleLabel = computed(() => tileLayersConfig[mapStyleKey.value]?.label || '英文地圖');
         const currentMapStyleShort = computed(() => tileLayersConfig[mapStyleKey.value]?.short || '英文');
 
+        const DAY_ROUTE_COLORS = [
+          '#0F766E', '#2563EB', '#E11D48', '#D97706', '#7C3AED',
+          '#059669', '#DB2777', '#0284C7', '#EA580C', '#4F46E5',
+          '#65A30D', '#B45309', '#0D9488', '#9333EA'
+        ];
+        const getDayRouteColor = (day) => {
+          const idx = Math.max(0, (Number(day) || 1) - 1) % DAY_ROUTE_COLORS.length;
+          return DAY_ROUTE_COLORS[idx];
+        };
+
+        const transitModeOptions = [
+          { key: '', label: '自動推測', shortLabel: '自動', icon: 'fa-solid fa-wand-magic-sparkles', googleMode: '', color: '#64748B' },
+          { key: 'walk', label: '步行', shortLabel: '步行', icon: 'fa-solid fa-person-walking', googleMode: 'walking', color: '#059669' },
+          { key: 'subway', label: '地鐵・電車', shortLabel: '地鐵', icon: 'fa-solid fa-train-subway', googleMode: 'transit', color: '#0284C7' },
+          { key: 'bus', label: '公車・接駁', shortLabel: '公車', icon: 'fa-solid fa-bus', googleMode: 'transit', color: '#4F46E5' },
+          { key: 'taxi', label: '計程車・叫車', shortLabel: '計程車', icon: 'fa-solid fa-taxi', googleMode: 'driving', color: '#D97706' },
+          { key: 'drive', label: '自駕・包車', shortLabel: '自駕', icon: 'fa-solid fa-car', googleMode: 'driving', color: '#334155' },
+          { key: 'ferry', label: '搭船・渡輪', shortLabel: '渡輪', icon: 'fa-solid fa-ferry', googleMode: 'transit', color: '#0891B2' }
+        ];
+
+        const getTransitModeMeta = (key) => {
+          return transitModeOptions.find(m => m.key === key) || transitModeOptions[0];
+        };
+
         const mapRichMarkers = ref(true);
         const showPocketOnMap = ref(true);
+        const mapShowAllDays = ref(false);
+        const mapSheetExpanded = ref(false);
+        const mapSheetTab = ref('itinerary');
 
         const mapItems = computed(() => {
           if (!activeTrip.value) return [];
           return (activeTrip.value.itinerary || [])
             .filter(i => i.day === selectedDay.value && hasCoordinatePair(i.lat, i.lng))
             .sort(compareItineraryOrder);
+        });
+
+        const allMappedItems = computed(() => {
+          if (!activeTrip.value) return [];
+          const byDay = new Map();
+          (activeTrip.value.itinerary || [])
+            .filter(i => hasCoordinatePair(i.lat, i.lng))
+            .forEach(it => {
+              const d = Number(it.day) || 1;
+              if (!byDay.has(d)) byDay.set(d, []);
+              byDay.get(d).push(it);
+            });
+          const out = [];
+          [...byDay.keys()].sort((a, b) => a - b).forEach(day => {
+            const sorted = byDay.get(day).sort(compareItineraryOrder);
+            const color = getDayRouteColor(day);
+            sorted.forEach((it, idx) => {
+              out.push({ ...it, dayOrder: idx + 1, dayColor: color });
+            });
+          });
+          return out;
+        });
+
+        const displayedMapItems = computed(() => {
+          if (mapShowAllDays.value) return allMappedItems.value;
+          return mapItems.value.map((it, idx) => ({
+            ...it,
+            dayOrder: idx + 1,
+            dayColor: categoryConfig[it.category]?.dot || activeTheme.value.primary
+          }));
         });
 
         const pocketMapItems = computed(() => {
@@ -10087,36 +10642,71 @@
 
         const getLegInfo = (fromItem, toItem) => {
           if (!fromItem || !toItem) return null;
-          if (!hasCoordinatePair(fromItem.lat, fromItem.lng) || !hasCoordinatePair(toItem.lat, toItem.lng)) return null;
-          const meters = calcDistanceMeters(Number(fromItem.lat), Number(fromItem.lng), Number(toItem.lat), Number(toItem.lng));
-          const distStr = formatDistanceShort(meters);
-          const roadMeters = meters * 1.3;
-          const isWalk = meters <= 1200;
-          const isFar = meters > 15000;
+          const customModeKey = String(fromItem.transitMode || '').trim();
+          const customNote = String(fromItem.transitNote || '').trim();
+          const hasCustom = Boolean(customModeKey || customNote);
+          const hasCoords = hasCoordinatePair(fromItem.lat, fromItem.lng) && hasCoordinatePair(toItem.lat, toItem.lng);
 
+          if (!hasCoords && !hasCustom) return null;
+
+          let meters = 0;
+          let distOnly = '';
           let estLabel = '';
+          let isFar = false;
           let icon = 'fa-solid fa-person-walking';
           let travelMode = 'walking';
 
-          if (isWalk) {
-            const walkMins = Math.max(1, Math.round(roadMeters / 75));
-            estLabel = `步行約 ${walkMins} 分`;
-          } else {
-            const driveMins = Math.max(4, Math.round(roadMeters / 420));
-            estLabel = driveMins >= 60
-              ? `車程約 ${(driveMins / 60).toFixed(1)} 小時`
-              : `車程約 ${driveMins} 分`;
-            icon = isFar ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-train-subway';
-            travelMode = 'transit';
+          if (hasCoords) {
+            meters = calcDistanceMeters(Number(fromItem.lat), Number(fromItem.lng), Number(toItem.lat), Number(toItem.lng));
+            distOnly = formatDistanceShort(meters);
+            const roadMeters = meters * 1.3;
+            const isWalk = meters <= 1200;
+            isFar = meters > 15000;
+            if (isWalk) {
+              const walkMins = Math.max(1, Math.round(roadMeters / 75));
+              estLabel = `步行約 ${walkMins} 分`;
+            } else {
+              const driveMins = Math.max(4, Math.round(roadMeters / 420));
+              estLabel = driveMins >= 60
+                ? `車程約 ${(driveMins / 60).toFixed(1)} 小時`
+                : `車程約 ${driveMins} 分`;
+              icon = isFar ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-train-subway';
+              travelMode = 'transit';
+            }
           }
 
-          const origin = encodeURIComponent(`${Number(fromItem.lat)},${Number(fromItem.lng)}`);
-          const destination = encodeURIComponent(`${Number(toItem.lat)},${Number(toItem.lng)}`);
+          let modeLabel = '';
+          let modeColor = '';
+          if (customModeKey) {
+            const meta = getTransitModeMeta(customModeKey);
+            icon = meta.icon;
+            modeLabel = meta.shortLabel;
+            modeColor = meta.color;
+            if (meta.googleMode) travelMode = meta.googleMode;
+          } else if (customNote && !hasCoords) {
+            icon = 'fa-solid fa-route';
+          }
+
+          const city = activeTrip.value?.destinationName || '';
+          const origin = hasCoords
+            ? encodeURIComponent(`${Number(fromItem.lat)},${Number(fromItem.lng)}`)
+            : encodeURIComponent(`${fromItem.title} ${city}`.trim());
+          const destination = hasCoords
+            ? encodeURIComponent(`${Number(toItem.lat)},${Number(toItem.lng)}`)
+            : encodeURIComponent(`${toItem.title} ${city}`.trim());
+
           return {
             meters,
+            hasCoords,
+            hasCustom,
+            customModeKey,
+            modeLabel,
+            modeColor,
+            customNote,
+            distOnly: distOnly ? `直線 ${distOnly}` : '',
             isFar,
             icon,
-            summary: `直線 ${distStr} · ${estLabel}`,
+            summary: hasCoords ? `直線 ${distOnly} · ${estLabel}` : '',
             routeUrl: `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=${travelMode}`
           };
         };
@@ -10135,12 +10725,16 @@
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         })[ch]);
 
-        const buildPopupHtml = (item, index) => {
-          const themeColor = activeTheme.value.primary;
+        const buildPopupHtml = (item, index, allDaysMode = false) => {
+          const accentColor = allDaysMode ? (item.dayColor || getDayRouteColor(item.day)) : activeTheme.value.primary;
+          const orderNum = item.dayOrder || (index + 1);
           const thumbUrl = getSpotThumbUrl(item);
           const thumbBanner = thumbUrl
             ? `<div style="width:100%;height:96px;border-radius:10px;overflow:hidden;margin-bottom:8px;background:#F1F5F9;"><img src="${escapeHtml(thumbUrl)}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
             : '';
+          const dayBadge = allDaysMode
+            ? `<span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:9999px;background:${accentColor};color:#fff;font-size:10px;font-weight:800;">Day ${item.day} · #${orderNum}</span>`
+            : `<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:9999px;background:${accentColor};color:#fff;font-size:11px;font-weight:700;">${orderNum}</span>`;
           const dist = getDistanceText(item);
           const distBadge = dist
             ? `<div style="margin-top:4px;font-size:11px;color:#2563EB;font-weight:600;"><i class="fa-solid fa-person-walking"></i> 距離約 ${dist}</div>`
@@ -10151,16 +10745,16 @@
           return `
             <div style="font-family:'Inter','Noto Sans TC',sans-serif;max-width:225px;">
               ${thumbBanner}
-              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-                <span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:9999px;background:${themeColor};color:#fff;font-size:11px;font-weight:700;">${index + 1}</span>
-                <span style="font-size:11px;font-weight:700;color:${themeColor};">${escapeHtml(item.time)}</span>
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
+                ${dayBadge}
+                <span style="font-size:11px;font-weight:700;color:${accentColor};">${escapeHtml(item.time)}</span>
                 <span style="font-size:10px;font-weight:600;color:#64748B;background:#F1F5F9;padding:2px 6px;border-radius:6px;">${escapeHtml(item.category)}</span>
               </div>
               <div style="font-size:13px;font-weight:700;color:#0F172A;line-height:1.3;">${escapeHtml(item.title)}</div>
               ${noteHtml}
               ${distBadge}
               <a href="${escapeHtml(getGoogleMapsUrl(item))}" target="_blank" rel="noopener noreferrer"
-                 style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:6px 10px;border-radius:10px;background:${themeColor};color:#ffffff;font-size:11px;font-weight:600;text-decoration:none;">
+                 style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:6px 10px;border-radius:10px;background:${accentColor};color:#ffffff;font-size:11px;font-weight:600;text-decoration:none;">
                 <i class="fa-solid fa-diamond-turn-right"></i> Google Maps 導航
               </a>
             </div>
@@ -10233,7 +10827,7 @@
 
           const fitBounds = () => {
             if (!map) return;
-            const pts = mapItems.value.map(i => [Number(i.lat), Number(i.lng)]);
+            const pts = displayedMapItems.value.map(i => [Number(i.lat), Number(i.lng)]);
             const cLat = Number(activeTrip.value?.centerLat || 35.6762);
             const cLng = Number(activeTrip.value?.centerLng || 139.6503);
 
@@ -10249,8 +10843,11 @@
             if (pts.length === 1) {
               map.flyTo(pts[0], 14, { duration: 0.7 });
             } else {
-              const padTopLeft = isSplitMap ? [45, 75] : [40, 110];
-              const padBottomRight = isSplitMap ? [55, 45] : [40, 165];
+              const drawerBottomPad = (!isSplitMap && mapSheetExpanded.value)
+                ? Math.min(360, Math.round((map.getSize()?.y || 600) * 0.5))
+                : 175;
+              const padTopLeft = isSplitMap ? [45, mapShowAllDays.value ? 105 : 75] : [40, 115];
+              const padBottomRight = isSplitMap ? [55, 45] : [40, drawerBottomPad];
               map.fitBounds(pts, { paddingTopLeft: padTopLeft, paddingBottomRight: padBottomRight, maxZoom: 15 });
             }
           };
@@ -10261,8 +10858,9 @@
             polylines.clearLayers();
             markerMap.clear();
 
-            const items = mapItems.value;
-            const latLngs = [];
+            const items = displayedMapItems.value;
+            const allDaysMode = mapShowAllDays.value;
+            const dayLatLngGroups = new Map();
 
             const useRich = mapRichMarkers.value;
 
@@ -10270,9 +10868,17 @@
               const lat = Number(item.lat);
               const lng = Number(item.lng);
               if (isNaN(lat) || isNaN(lng)) return;
-              latLngs.push([lat, lng]);
+
+              const dKey = Number(item.day) || 1;
+              if (!dayLatLngGroups.has(dKey)) dayLatLngGroups.set(dKey, []);
+              dayLatLngGroups.get(dKey).push([lat, lng]);
+
               const isSelected = selectedMapItemId.value === item.id;
-              const pinColor = categoryConfig[item.category]?.dot || activeTheme.value.primary;
+              const orderNum = item.dayOrder || (index + 1);
+              const pinColor = allDaysMode
+                ? (item.dayColor || getDayRouteColor(item.day))
+                : (categoryConfig[item.category]?.dot || activeTheme.value.primary);
+              const badgeText = allDaysMode ? `D${item.day}-${orderNum}` : String(orderNum);
               const catIcon = categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot';
               const thumbUrl = useRich ? getSpotThumbUrl(item) : '';
 
@@ -10287,7 +10893,7 @@
                   html: `
                     <div class="rich-map-anchor ${isSelected ? 'is-active' : ''}" style="--pin-ring:${pinColor};">
                       <div class="rich-map-circle">${circleInner}</div>
-                      <span class="rich-map-num" style="background-color:${pinColor};">${index + 1}</span>
+                      <span class="rich-map-num ${allDaysMode ? 'is-day-tag' : ''}" style="background-color:${pinColor};">${badgeText}</span>
                       <span class="rich-map-label">${shortLabel}</span>
                     </div>
                   `,
@@ -10295,10 +10901,18 @@
                   iconAnchor: [22, 22],
                   popupAnchor: [0, -24]
                 });
+              } else if (allDaysMode) {
+                icon = L.divIcon({
+                  className: 'rich-pin-wrapper',
+                  html: `<div class="custom-day-pill-pin ${isSelected ? 'active-pin' : ''}" style="background-color:${pinColor};">${badgeText}</div>`,
+                  iconSize: [42, 26],
+                  iconAnchor: [21, 13],
+                  popupAnchor: [0, -16]
+                });
               } else {
                 icon = L.divIcon({
                   className: 'custom-pin-wrapper',
-                  html: `<div class="custom-map-pin ${isSelected ? 'active-pin' : ''}" style="background-color:${pinColor};"><span>${index + 1}</span></div>`,
+                  html: `<div class="custom-map-pin ${isSelected ? 'active-pin' : ''}" style="background-color:${pinColor};"><span>${orderNum}</span></div>`,
                   iconSize: [34, 34],
                   iconAnchor: [17, 34],
                   popupAnchor: [0, -34]
@@ -10306,14 +10920,15 @@
               }
 
               const marker = L.marker([lat, lng], { icon, zIndexOffset: isSelected ? 650 : 200 + index })
-                .bindPopup(buildPopupHtml(item, index))
+                .bindPopup(buildPopupHtml(item, index, allDaysMode))
                 .addTo(markers);
 
               marker.on('click', () => {
                 selectedMapItemId.value = item.id;
                 if (isSplitMap) {
+                  if (allDaysMode && item.day) selectedDay.value = item.day;
                   scrollItineraryCardIntoView(item.id);
-                } else {
+                } else if (!mapSheetExpanded.value) {
                   scrollCarouselToItem(item.id);
                 }
               });
@@ -10377,14 +10992,16 @@
               });
             }
 
-            if (latLngs.length > 1) {
-              L.polyline(latLngs, {
-                color: activeTheme.value.primary,
-                weight: 3,
-                opacity: 0.78,
-                dashArray: '6, 8'
-              }).addTo(polylines);
-            }
+            dayLatLngGroups.forEach((pts, dayKey) => {
+              if (pts.length > 1) {
+                L.polyline(pts, {
+                  color: allDaysMode ? getDayRouteColor(dayKey) : activeTheme.value.primary,
+                  weight: allDaysMode ? 3.2 : 3,
+                  opacity: allDaysMode ? 0.84 : 0.78,
+                  dashArray: '6, 8'
+                }).addTo(polylines);
+              }
+            });
 
             if (autoFit) fitBounds();
           };
@@ -10435,7 +11052,15 @@
           const focusItem = (item, mapKey = null) => {
             if (!map || !hasCoordinatePair(item.lat, item.lng)) return;
             renderMarkers(false);
-            map.flyTo([item.lat, item.lng], 15, { duration: 0.7 });
+            const targetZoom = 15;
+            if (!isSplitMap && mapSheetExpanded.value) {
+              const targetPoint = map.project([Number(item.lat), Number(item.lng)], targetZoom);
+              const offsetY = Math.round((map.getSize()?.y || 600) * 0.22);
+              const shiftedLatLng = map.unproject([targetPoint.x, targetPoint.y + offsetY], targetZoom);
+              map.flyTo(shiftedLatLng, targetZoom, { duration: 0.65 });
+            } else {
+              map.flyTo([Number(item.lat), Number(item.lng)], targetZoom, { duration: 0.7 });
+            }
             const marker = markerMap.get(mapKey || item.id);
             if (marker) setTimeout(() => marker.openPopup(), 280);
           };
@@ -10497,7 +11122,7 @@
 
         const scrollCarouselToItem = (id) => {
           if (!carouselRef.value) return;
-          const idx = mapItems.value.findIndex(i => i.id === id);
+          const idx = displayedMapItems.value.findIndex(i => i.id === id);
           if (idx !== -1 && carouselRef.value.children[idx]) {
             carouselRef.value.children[idx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
           }
@@ -10612,6 +11237,48 @@
           [mainMapCtrl, splitMapCtrl].forEach(ctrl => ctrl.renderMarkers(false));
           showToast(showPocketOnMap.value ? '已在地圖顯示備選口袋景點' : '已暫時隱藏口袋景點標記', 'fa-solid fa-star');
         };
+
+        const enableMapAllDays = () => {
+          mapShowAllDays.value = true;
+          nextTick(() => ensureActiveMapsSynced(true));
+          showToast(`已切換為全部天數分色總覽（共 ${allMappedItems.value.length} 站）`, 'fa-solid fa-palette');
+        };
+
+        const selectSingleMapDay = (day) => {
+          mapShowAllDays.value = false;
+          selectedDay.value = day;
+          nextTick(() => ensureActiveMapsSynced(true));
+        };
+
+        const toggleMapAllDays = () => {
+          if (mapShowAllDays.value) {
+            mapShowAllDays.value = false;
+            nextTick(() => ensureActiveMapsSynced(true));
+            showToast(`已切回僅顯示 Day ${selectedDay.value}`, 'fa-solid fa-location-dot');
+          } else {
+            enableMapAllDays();
+          }
+        };
+
+        const toggleMapSheet = (expanded) => {
+          mapSheetExpanded.value = typeof expanded === 'boolean' ? expanded : !mapSheetExpanded.value;
+          if (mapSheetExpanded.value && displayedMapItems.value.length === 0 && pocketMapItems.value.length > 0) {
+            mapSheetTab.value = 'pocket';
+          }
+          nextTick(() => {
+            setTimeout(() => {
+              if (mainMapCtrl.isReady()) {
+                mainMapCtrl.invalidate();
+                if (mapSheetExpanded.value) mainMapCtrl.fitBounds();
+              }
+            }, 240);
+          });
+        };
+
+        watch(activeTripId, () => {
+          mapShowAllDays.value = false;
+          mapSheetExpanded.value = false;
+        });
 
         watch([selectedDay, activeTripId, () => activeTrip.value?.itinerary], () => {
           selectedMapItemId.value = null;
@@ -11884,7 +12551,7 @@
             : (activeTrip.value ? [activeTrip.value] : []);
           return {
             app: 'global-trip-planner',
-            schemaVersion: 17,
+            schemaVersion: 18,
             exportedAt: new Date().toISOString(),
             roomId: currentRoomId.value,
             scope,
@@ -13536,11 +14203,129 @@
           showToast(`已套用真實平均匯率：1 ${activeTrip.value.currencyCode} = ${nextRate} TWD`, 'fa-solid fa-circle-check');
         };
 
+        // ==========================================
+        // PER-LEG CUSTOM TRANSIT MODE & NOTE ENGINE (每段交通自訂筆記)
+        // ==========================================
+        const transitModal = ref({ open: false, itemId: null, fromTitle: '', toTitle: '' });
+        const transitForm = ref({ mode: '', note: '' });
+        const transitQuickNotes = [
+          '步行約 10 分',
+          '搭地鐵／捷運約 15 分',
+          '叫計程車／Grab 直達',
+          '搭公車約 20 分',
+          '飯店免費接駁車',
+          '搭船／渡輪過河'
+        ];
+
+        const openTransitModal = (fromItem, toItem) => {
+          if (isReadOnlyMode.value || !fromItem) return;
+          blurActiveInput();
+          transitModal.value = {
+            open: true,
+            itemId: fromItem.id,
+            fromTitle: fromItem.title || '起點',
+            toTitle: toItem?.title || '下一站'
+          };
+          transitForm.value = {
+            mode: String(fromItem.transitMode || ''),
+            note: String(fromItem.transitNote || '')
+          };
+        };
+
+        const saveTransitLeg = async () => {
+          if (isReadOnlyMode.value || !activeTrip.value || !transitModal.value.itemId) return;
+          const target = (activeTrip.value.itinerary || []).find(i => i.id === transitModal.value.itemId);
+          if (!target) {
+            transitModal.value.open = false;
+            return;
+          }
+          target.transitMode = String(transitForm.value.mode || '').trim();
+          target.transitNote = String(transitForm.value.note || '').trim();
+          transitModal.value.open = false;
+          await persistActiveTrip();
+          showToast(
+            target.transitMode || target.transitNote
+              ? '已儲存這段交通方式與筆記'
+              : '已恢復自動距離估算',
+            'fa-solid fa-route'
+          );
+        };
+
+        const clearTransitLeg = async () => {
+          transitForm.value = { mode: '', note: '' };
+          await saveTransitLeg();
+        };
+
+        // ==========================================
+        // CLOUD SINGLE-DOCUMENT STORAGE CAPACITY MONITOR (雲端單檔容量條)
+        // ==========================================
+        const calcUtf8ByteSize = (obj) => {
+          try {
+            const str = JSON.stringify(obj || {});
+            if (typeof TextEncoder !== 'undefined') {
+              return new TextEncoder().encode(str).length;
+            }
+            return unescape(encodeURIComponent(str)).length;
+          } catch {
+            return 0;
+          }
+        };
+
+        const activeTripStorageStats = computed(() => {
+          const trip = activeTrip.value;
+          if (!trip) return null;
+          const LIMIT_BYTES = 1048576; // Firestore 1 MiB single-document hard limit
+          const bytes = calcUtf8ByteSize(trip);
+          const kb = bytes / 1024;
+          const percent = Math.min(100, (bytes / LIMIT_BYTES) * 100);
+          const roomTotalBytes = (trips.value || []).reduce((sum, t) => sum + calcUtf8ByteSize(t), 0);
+          const roomTotalKb = roomTotalBytes / 1024;
+
+          let statusLabel = '空間極充裕';
+          let barClass = 'bg-emerald-500';
+          let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+          let textClass = 'text-emerald-700';
+
+          if (percent >= 85) {
+            statusLabel = '接近 1 MB 上限';
+            barClass = 'bg-rose-500';
+            badgeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+            textClass = 'text-rose-600';
+          } else if (percent >= 60) {
+            statusLabel = '建議留意容量';
+            barClass = 'bg-amber-500';
+            badgeClass = 'bg-amber-50 text-amber-800 border-amber-200';
+            textClass = 'text-amber-700';
+          }
+
+          const itCount = (trip.itinerary || []).length;
+          const expCount = (trip.expenses || []).length;
+          const bkCount = (trip.flights || []).length + (trip.hotels || []).length;
+          const pkCount = (trip.pocketList || []).length;
+
+          return {
+            bytes,
+            kb,
+            kbText: kb < 100 ? `${kb.toFixed(1)} KB` : `${Math.round(kb)} KB`,
+            percent,
+            percentText: percent < 1 ? `${percent.toFixed(2)}%` : `${percent.toFixed(1)}%`,
+            statusLabel,
+            barClass,
+            badgeClass,
+            textClass,
+            roomTotalKbText: roomTotalKb >= 1024
+              ? `${(roomTotalKb / 1024).toFixed(2)} MB`
+              : `${roomTotalKb.toFixed(1)} KB`,
+            breakdownText: `行程 ${itCount} 站 · 消費 ${expCount} 筆 · 機酒 ${bkCount} 筆 · 口袋 ${pkCount} 筆`
+          };
+        });
+
         const handleKeydown = (e) => {
           if (e.key !== 'Escape') return;
           if (bigCard.value.open) { bigCard.value.open = false; return; }
           if (printModal.value.open) { closePrintModal(); return; }
           if (confirmModal.value.open) { confirmModal.value.open = false; return; }
+          if (transitModal.value.open) { transitModal.value.open = false; return; }
           if (pocketModal.value.open) { pocketModal.value.open = false; return; }
           if (assistantModal.value.open) { assistantModal.value.open = false; return; }
           if (tripEditModal.value.open) { tripEditModal.value.open = false; return; }
@@ -13897,6 +14682,25 @@
           addExchangeRecord,
           deleteExchangeRecord,
           applyWeightedAverageRate,
+          getDayRouteColor,
+          transitModeOptions,
+          getTransitModeMeta,
+          mapShowAllDays,
+          mapSheetExpanded,
+          mapSheetTab,
+          allMappedItems,
+          displayedMapItems,
+          enableMapAllDays,
+          selectSingleMapDay,
+          toggleMapAllDays,
+          toggleMapSheet,
+          transitModal,
+          transitForm,
+          transitQuickNotes,
+          openTransitModal,
+          saveTransitLeg,
+          clearTransitLeg,
+          activeTripStorageStats,
           toast,
           confirmModal,
           openConfirm,
