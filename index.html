@@ -495,6 +495,55 @@
       overflow-y: auto;
     }
 
+    /* Bulletproof A4 PDF Export Rules for html2pdf.js (Fixes PC & Mobile offset/clipping) */
+    .html2pdf__overlay {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: auto !important;
+      bottom: auto !important;
+      width: 718px !important;
+      height: auto !important;
+      overflow: visible !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      pointer-events: none !important;
+    }
+    .html2pdf__container {
+      position: relative !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: auto !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 718px !important;
+      max-width: 718px !important;
+      height: auto !important;
+      box-sizing: border-box !important;
+      background: #FFFFFF !important;
+    }
+    .pdf-export-paper {
+      width: 718px !important;
+      max-width: 718px !important;
+      box-sizing: border-box !important;
+      padding: 4px 2px !important;
+      margin: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: #FFFFFF !important;
+    }
+    .pdf-export-paper .pdf-grid-2 {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 10px !important;
+    }
+    .pdf-export-paper h1 {
+      font-size: 24px !important;
+      line-height: 1.28 !important;
+    }
+
     /* Clean A4 Printable Travel Dossier Styles */
     @media print {
       @page {
@@ -558,6 +607,15 @@
       }
       .print-no-show {
         display: none !important;
+      }
+      .pdf-grid-2 {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+      }
+      #print-dossier-paper h2 {
+        break-after: avoid;
+        page-break-after: avoid;
       }
       .print-avoid-break {
         break-inside: avoid;
@@ -5558,13 +5616,13 @@
             </header>
 
             <!-- SECTION 1: FLIGHTS & HOTELS -->
-            <section v-if="printOptions.bookings && (activeFlights.length || activeHotels.length)" class="space-y-3 print-avoid-break">
+            <section v-if="printOptions.bookings && (activeFlights.length || activeHotels.length)" class="space-y-3">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2 pb-1.5 border-b border-slate-200">
                 <i class="fa-solid fa-plane-departure" :style="{ color: activeTheme.primary }"></i>
                 <span>航班與住宿檔案夾</span>
               </h2>
 
-              <div v-if="activeFlights.length" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div v-if="activeFlights.length" class="pdf-grid-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div v-for="fl in activeFlights" :key="'pr-fl-' + fl.id" class="border border-slate-200 rounded-xl p-3 bg-slate-50/60 print-avoid-break">
                   <div class="flex items-center justify-between text-xs font-bold mb-1">
                     <span>[{{ fl.direction }}] {{ fl.flightNo }} {{ fl.airline }}</span>
@@ -5582,7 +5640,7 @@
                 </div>
               </div>
 
-              <div v-if="activeHotels.length" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div v-if="activeHotels.length" class="pdf-grid-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div v-for="ht in activeHotels" :key="'pr-ht-' + ht.id" class="border border-slate-200 rounded-xl p-3 bg-slate-50/60 print-avoid-break">
                   <div class="text-xs font-bold text-slate-900">{{ ht.name }}</div>
                   <div v-if="ht.localAddress" class="text-[11px] text-slate-700 mt-1">{{ ht.localAddress }}</div>
@@ -5603,8 +5661,8 @@
                 <span>每日詳細行程表</span>
               </h2>
 
-              <div v-for="ov in overviewDays" :key="'pr-day-' + ov.day" class="border border-slate-200 rounded-2xl overflow-hidden print-avoid-break">
-                <div class="px-3.5 py-2 flex items-center justify-between border-b border-slate-200" :style="{ backgroundColor: activeTheme.primarySoft }">
+              <div v-for="ov in overviewDays" :key="'pr-day-' + ov.day" class="border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="px-3.5 py-2 flex items-center justify-between border-b border-slate-200 print-avoid-break" :style="{ backgroundColor: activeTheme.primarySoft }">
                   <div class="text-xs font-bold" :style="{ color: activeTheme.primary }">
                     Day {{ ov.day }} · {{ ov.dateLabel }}
                   </div>
@@ -5615,7 +5673,7 @@
                   自由留白時光（尚未排定行程）
                 </div>
                 <div v-else class="divide-y divide-slate-100">
-                  <div v-for="(it, idx) in ov.items" :key="'pr-it-' + it.id" class="px-3.5 py-2.5 flex items-start gap-3">
+                  <div v-for="(it, idx) in ov.items" :key="'pr-it-' + it.id" class="px-3.5 py-2.5 flex items-start gap-3 print-avoid-break">
                     <div class="w-12 shrink-0 text-xs font-mono font-bold pt-0.5" :style="{ color: activeTheme.primary }">
                       {{ it.time }}
                     </div>
@@ -5640,13 +5698,13 @@
             </section>
 
             <!-- SECTION 3: SHOPPING LIST -->
-            <section v-if="printOptions.shopping && activeShoppingList.length" class="space-y-2.5 print-avoid-break">
+            <section v-if="printOptions.shopping && activeShoppingList.length" class="space-y-2.5">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2 pb-1.5 border-b border-slate-200">
                 <i class="fa-solid fa-bag-shopping" :style="{ color: activeTheme.primary }"></i>
                 <span>必買伴手禮清單（{{ activeShoppingList.length }} 項）</span>
               </h2>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div v-for="sh in activeShoppingList" :key="'pr-sh-' + sh.id" class="border border-slate-200 rounded-xl px-3 py-2 text-xs flex items-start justify-between gap-2">
+              <div class="pdf-grid-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div v-for="sh in activeShoppingList" :key="'pr-sh-' + sh.id" class="border border-slate-200 rounded-xl px-3 py-2 text-xs flex items-start justify-between gap-2 print-avoid-break">
                   <div class="min-w-0">
                     <div class="font-bold text-slate-900">
                       <span>{{ sh.bought ? '☑' : '☐' }}</span>
@@ -5667,13 +5725,13 @@
             </section>
 
             <!-- SECTION 4: PACKING CHECKLIST -->
-            <section v-if="printOptions.packing && activePackingList.length" class="space-y-2.5 print-avoid-break">
+            <section v-if="printOptions.packing && activePackingList.length" class="space-y-2.5">
               <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2 pb-1.5 border-b border-slate-200">
                 <i class="fa-solid fa-list-check" :style="{ color: activeTheme.primary }"></i>
                 <span>行前打包清單（已完成 {{ packingStats.done }}/{{ packingStats.total }}）</span>
               </h2>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div v-for="grp in groupedPackingList" :key="'pr-pk-' + grp.category" class="border border-slate-200 rounded-xl p-3">
+              <div class="pdf-grid-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div v-for="grp in groupedPackingList" :key="'pr-pk-' + grp.category" class="border border-slate-200 rounded-xl p-3 print-avoid-break">
                   <div class="text-[11px] font-bold text-slate-700 mb-1.5">{{ grp.category }}</div>
                   <div class="space-y-1 text-[11px] text-slate-700">
                     <div v-for="pk in grp.items" :key="'pr-pki-' + pk.id">
@@ -6219,9 +6277,9 @@
                     <div class="flex items-center gap-2 text-[11px] text-slate-500">
                       <span>模型：</span>
                       <select v-model="geminiModel" @change="persistGeminiModel" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none">
-<option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦・快速省額度）</option>
-<option value="gemini-3.8-flash">gemini-3.8-flash（進階・推理較強）</option>
-<option value="gemini-3.6-flash">gemini-3.6-flash（備用）</option>
+                        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦・快速省額度）</option>
+                        <option value="gemini-3.8-flash">gemini-3.8-flash（進階・推理較強）</option>
+                        <option value="gemini-3.6-flash">gemini-3.6-flash（備用）</option>
                       </select>
                     </div>
                   </div>
@@ -8738,10 +8796,34 @@
             return;
           }
           try {
+            const targetLang = speechLang || 'en-US';
+            const langPrefix = targetLang.split('-')[0].toLowerCase();
+            // Remove slash alternatives (e.g. "สวัสดีครับ / ค่ะ" -> "สวัสดีครับ") so browsers never read "斜線"
+            const cleanText = String(text || '')
+              .replace(/\s*\/\s*[^,，。!?！？\n]*[!！?？]?/g, '')
+              .replace(/\//g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+            if (!cleanText) return;
+
             window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(text);
-            utter.lang = speechLang || 'en-US';
+            const utter = new SpeechSynthesisUtterance(cleanText);
+            utter.lang = targetLang;
             utter.rate = 0.92;
+
+            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            if (voices.length > 0) {
+              const exactVoice = voices.find(v => (v.lang || '').toLowerCase() === targetLang.toLowerCase());
+              const prefixVoice = voices.find(v => (v.lang || '').toLowerCase().startsWith(langPrefix + '-') || (v.lang || '').toLowerCase() === langPrefix);
+              const matched = exactVoice || prefixVoice;
+              if (matched) {
+                utter.voice = matched;
+              } else if (langPrefix !== 'zh' && langPrefix !== 'en') {
+                showToast(`此瀏覽器缺少 ${targetLang} 語音包（建議改用 Edge、iPhone 或在系統安裝語音）`, 'fa-solid fa-circle-info');
+                return;
+              }
+            }
+
             window.speechSynthesis.speak(utter);
             showToast('正在播放語音發音...', 'fa-solid fa-volume-high');
           } catch (e) {
@@ -11678,7 +11760,6 @@
           isGeneratingPdf.value = true;
           showToast('正在排版並產生 A4 PDF，請稍候...', 'fa-solid fa-file-pdf');
 
-          let sandbox = null;
           try {
             const html2pdfLib = await ensureHtml2PdfLoaded();
             if (document.fonts && document.fonts.ready) {
@@ -11691,18 +11772,15 @@
               .slice(0, 24);
             const fileName = `全球旅伴_${safeCity}_行程手冊_${dateTag}.pdf`;
 
-            // Clone into clean A4-width container behind overlay so even 390px iPhone produces crisp A4 layout
-            sandbox = document.createElement('div');
-            sandbox.style.cssText = 'position:fixed;left:0;top:0;width:760px;background:#ffffff;padding:24px;z-index:-1;pointer-events:none;box-sizing:border-box;';
+            // Prepare clean detached A4-width clone (718px == 190mm inner A4 width at 96dpi)
+            // Theme CSS variables are copied inline so colors render identically outside #app
             const clone = paperEl.cloneNode(true);
             clone.removeAttribute('id');
-            clone.style.boxShadow = 'none';
-            clone.style.border = 'none';
-            clone.style.borderRadius = '0';
-            clone.style.padding = '0';
-            clone.style.margin = '0';
-            sandbox.appendChild(clone);
-            document.body.appendChild(sandbox);
+            clone.classList.add('pdf-export-paper');
+            const appNode = document.getElementById('app');
+            if (appNode && appNode.style.cssText) {
+              clone.style.cssText = `${appNode.style.cssText};${clone.style.cssText}`;
+            }
 
             const opt = {
               margin: [10, 10, 10, 10],
@@ -11713,10 +11791,46 @@
                 useCORS: true,
                 logging: false,
                 backgroundColor: '#FFFFFF',
-                windowWidth: 800
+                scrollX: 0,
+                scrollY: 0,
+                x: 0,
+                y: 0,
+                width: 718,
+                windowWidth: 718,
+                onclone: (clonedDoc) => {
+                  clonedDoc.documentElement.style.cssText += ';width:718px!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;background:#FFFFFF!important;';
+                  clonedDoc.body.style.cssText += ';display:block!important;width:718px!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;background:#FFFFFF!important;';
+                  const clonedApp = clonedDoc.getElementById('app');
+                  if (clonedApp) {
+                    clonedApp.style.setProperty('display', 'none', 'important');
+                  }
+                  const ov = clonedDoc.querySelector('.html2pdf__overlay');
+                  if (ov) {
+                    ov.style.setProperty('position', 'static', 'important');
+                    ov.style.setProperty('top', '0', 'important');
+                    ov.style.setProperty('left', '0', 'important');
+                    ov.style.setProperty('width', '718px', 'important');
+                    ov.style.setProperty('height', 'auto', 'important');
+                    ov.style.setProperty('opacity', '1', 'important');
+                    ov.style.setProperty('overflow', 'visible', 'important');
+                    ov.style.setProperty('background', '#FFFFFF', 'important');
+                  }
+                  const ct = clonedDoc.querySelector('.html2pdf__container');
+                  if (ct) {
+                    ct.style.setProperty('position', 'static', 'important');
+                    ct.style.setProperty('top', '0', 'important');
+                    ct.style.setProperty('left', '0', 'important');
+                    ct.style.setProperty('margin', '0', 'important');
+                    ct.style.setProperty('padding', '0', 'important');
+                    ct.style.setProperty('width', '718px', 'important');
+                    ct.style.setProperty('max-width', '718px', 'important');
+                    ct.style.setProperty('height', 'auto', 'important');
+                    ct.style.setProperty('background', '#FFFFFF', 'important');
+                  }
+                }
               },
               jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-              pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+              pagebreak: { mode: ['css', 'legacy'], avoid: ['.print-avoid-break'] }
             };
 
             const pdfBlob = await html2pdfLib().set(opt).from(clone).outputPdf('blob');
@@ -11745,9 +11859,6 @@
             console.error('downloadDossierPdf error:', err);
             showToast('PDF 產檔失敗，請改用「系統列印」或確認網路連線', 'fa-solid fa-circle-exclamation');
           } finally {
-            if (sandbox && sandbox.parentNode) {
-              sandbox.parentNode.removeChild(sandbox);
-            }
             isGeneratingPdf.value = false;
           }
         };
@@ -11773,7 +11884,7 @@
             : (activeTrip.value ? [activeTrip.value] : []);
           return {
             app: 'global-trip-planner',
-            schemaVersion: 16,
+            schemaVersion: 17,
             exportedAt: new Date().toISOString(),
             roomId: currentRoomId.value,
             scope,
@@ -12323,6 +12434,7 @@
 
         const geminiApiKey = ref('');
         const geminiKeyInput = ref('');
+        const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
         const geminiModel = ref('gemini-3.5-flash-lite');
         const showAiKeyConfig = ref(false);
         const aiInputText = ref('');
@@ -12333,7 +12445,11 @@
           geminiApiKey.value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
           geminiKeyInput.value = geminiApiKey.value;
           const savedModel = localStorage.getItem(GEMINI_MODEL_STORAGE);
-          if (savedModel) geminiModel.value = savedModel;
+          if (savedModel && GEMINI_FALLBACK_MODELS.includes(savedModel)) {
+            geminiModel.value = savedModel;
+          } else if (savedModel) {
+            localStorage.setItem(GEMINI_MODEL_STORAGE, 'gemini-3.5-flash-lite');
+          }
         } catch {}
 
         const openAssistantModal = (mode = 'paste') => {
@@ -12754,23 +12870,44 @@
             `JSON 陣列每個物件欄位格式固定為：{"day":1,"time":"10:30","category":"美食|景點|購物|交通|住宿","title":"地點名稱(盡量附當地或英文名方便定位)","note":"簡短亮點或提醒","bookingStatus":"無|需預約|已訂票","voucherUrl":""}。`
           ].join('\n');
 
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel.value)}:generateContent?key=${encodeURIComponent(key)}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-              generationConfig: { temperature: 0.45 }
-            })
+          const tryModels = [
+            geminiModel.value,
+            ...GEMINI_FALLBACK_MODELS.filter(m => m !== geminiModel.value)
+          ];
+          const reqBody = JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: { temperature: 0.45 }
           });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data?.error?.message || `HTTP ${res.status}`);
+
+          let lastErr = null;
+          for (let i = 0; i < tryModels.length; i++) {
+            const targetModel = tryModels[i];
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(key)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: reqBody
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              const rawText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+              if (!rawText) throw new Error('模型未回傳文字內容');
+              if (targetModel !== geminiModel.value) {
+                showToast(`原模型尖峰忙碌，已自動切換 ${targetModel} 回覆`, 'fa-solid fa-sparkles');
+              }
+              return rawText;
+            }
+            const errMsg = data?.error?.message || `HTTP ${res.status}`;
+            lastErr = new Error(errMsg);
+            const isRetryable = res.status === 503 || res.status === 429 || res.status === 404
+              || /high demand|overloaded|no longer available|not found|temporarily/i.test(errMsg);
+            if (!isRetryable || i === tryModels.length - 1) {
+              throw lastErr;
+            }
+            await new Promise(r => setTimeout(r, 650));
           }
-          const rawText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
-          if (!rawText) throw new Error('模型未回傳文字內容');
-          return rawText;
+          throw lastErr || new Error('AI 連線失敗');
         };
 
         const sendAiPrompt = async (presetPrompt = null) => {
