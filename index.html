@@ -304,6 +304,127 @@
       box-shadow: 0 6px 18px rgba(15, 23, 42, 0.42);
     }
 
+    /* Compact Pocket Star Pin */
+    .custom-pocket-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #F59E0B, #D97706);
+      border: 2.5px solid #ffffff;
+      color: #ffffff;
+      font-size: 11px;
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.42);
+      transition: transform 0.2s ease;
+    }
+
+    /* Rich Circular Photo Map Marker + Crisp Outlined Permanent Label (v15) */
+    .rich-pin-wrapper {
+      background: transparent !important;
+      border: none !important;
+      overflow: visible !important;
+    }
+    .rich-map-anchor {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      overflow: visible;
+    }
+    .rich-map-anchor.is-pocket {
+      width: 38px;
+      height: 38px;
+    }
+    .rich-map-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      border: 3px solid #FFFFFF;
+      background: #F8FAFC;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 2px var(--pin-ring, #0F766E), 0 5px 14px rgba(15, 23, 42, 0.32);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+    .rich-map-anchor.is-pocket .rich-map-circle {
+      width: 38px;
+      height: 38px;
+      border-width: 2.5px;
+      box-shadow: 0 0 0 2px #F59E0B, 0 4px 12px rgba(217, 119, 6, 0.34);
+    }
+    .rich-map-anchor.is-active .rich-map-circle {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 3px var(--pin-ring, #0F766E), 0 8px 22px rgba(15, 23, 42, 0.42);
+    }
+    .rich-map-circle img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .rich-map-num {
+      position: absolute;
+      top: -5px;
+      left: -5px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 4px;
+      border-radius: 9999px;
+      border: 2px solid #FFFFFF;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.32);
+      z-index: 3;
+    }
+    .rich-map-anchor.is-pocket .rich-map-num {
+      min-width: 18px;
+      height: 18px;
+      font-size: 9px;
+      background: #F59E0B;
+      top: -4px;
+      left: -4px;
+    }
+    .rich-map-label {
+      position: absolute;
+      left: 50px;
+      top: 50%;
+      transform: translateY(-50%);
+      max-width: 142px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0F172A;
+      letter-spacing: -0.01em;
+      pointer-events: auto;
+      text-shadow:
+        -1.5px -1.5px 0 rgba(255, 255, 255, 0.96),
+         1.5px -1.5px 0 rgba(255, 255, 255, 0.96),
+        -1.5px  1.5px 0 rgba(255, 255, 255, 0.96),
+         1.5px  1.5px 0 rgba(255, 255, 255, 0.96),
+         0px    0px   6px rgba(255, 255, 255, 0.96);
+    }
+    .rich-map-anchor.is-pocket .rich-map-label {
+      left: 44px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #92400E;
+      max-width: 122px;
+    }
+    .rich-map-anchor.is-active .rich-map-label {
+      color: #020617;
+      font-size: 12.5px;
+    }
+
     /* iOS-style Pulsing GPS Blue Dot */
     .user-gps-marker {
       position: relative;
@@ -486,15 +607,15 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1
-              @click="activeTrip && openTripEditModal(activeTrip)"
+              @click="activeTrip && !isReadOnlyMode && openTripEditModal(activeTrip)"
               class="font-theme-display text-[15px] sm:text-base font-bold text-slate-900 leading-tight truncate"
-              :class="activeTrip ? 'cursor-pointer hover:opacity-75 transition' : ''"
-              :title="activeTrip ? '點擊修改專案名稱與設定' : ''"
+              :class="activeTrip && !isReadOnlyMode ? 'cursor-pointer hover:opacity-75 transition' : ''"
+              :title="activeTrip && !isReadOnlyMode ? '點擊修改專案名稱與設定' : ''"
             >
               {{ activeTrip ? activeTrip.destinationName : '全球慢旅公版' }}
             </h1>
             <button
-              v-if="activeTrip"
+              v-if="activeTrip && !isReadOnlyMode"
               type="button"
               @click="openTripEditModal(activeTrip)"
               class="shrink-0 w-5 h-5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition active:scale-90"
@@ -502,6 +623,14 @@
             >
               <i class="fa-solid fa-pen text-[9px]"></i>
             </button>
+            <span
+              v-if="isReadOnlyMode"
+              class="inline-flex items-center gap-1 shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-slate-800 text-amber-300 border border-slate-700"
+              title="目前透過唯讀連結檢視，僅可瀏覽、導航與列印，無法修改內容"
+            >
+              <i class="fa-solid fa-eye text-[8px]"></i>
+              <span>唯讀</span>
+            </span>
             <span
               v-if="activeTrip && getTripCountdown(activeTrip)"
               class="hidden md:inline-flex items-center gap-1 shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-md border"
@@ -984,7 +1113,7 @@
       </section>
 
       <!-- Create New Trip Card (Inspired by SlowMate Aesthetic) -->
-      <section class="home-create card-theme rounded-[28px] p-5 border shadow-[0_4px_24px_rgba(15,23,42,0.05)] space-y-4">
+      <section v-if="!isReadOnlyMode" class="home-create card-theme rounded-[28px] p-5 border shadow-[0_4px_24px_rgba(15,23,42,0.05)] space-y-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span class="w-7 h-7 rounded-xl bg-theme-soft text-theme-primary flex items-center justify-center text-xs">
@@ -1273,7 +1402,7 @@
                 <span>開啟行程</span>
               </button>
 
-              <div class="flex items-center gap-1">
+              <div v-if="!isReadOnlyMode" class="flex items-center gap-1">
                 <button
                   type="button"
                   @click="openTripEditModal(trip)"
@@ -1360,7 +1489,7 @@
                   >
                     檢視回顧
                   </button>
-                  <div class="flex items-center gap-1">
+                  <div v-if="!isReadOnlyMode" class="flex items-center gap-1">
                     <button
                       type="button"
                       @click="toggleArchiveTrip(trip, false)"
@@ -1403,37 +1532,52 @@
         <!-- LEFT PANE (Mobile Full / Desktop 45%): Controls + Collapsible Overview + Timeline -->
         <div class="flex-1 lg:flex-none lg:w-[46%] xl:w-[44%] flex flex-col overflow-hidden relative min-w-0">
 
-          <!-- Top Utility Bar: AI Assistant / Smart Paste + Translator + Overview + Print -->
+          <!-- Top Utility Bar: AI Assistant + Pocket Wish List + Trip Overview + Print -->
           <div class="shrink-0 px-4 pt-2.5 pb-1 flex items-center gap-1.5">
             <button
+              v-if="!isReadOnlyMode"
               type="button"
               @click="openAssistantModal('paste')"
-              class="shrink-0 btn-theme-primary rounded-2xl px-3 py-2 flex items-center gap-1.5 shadow-sm active:scale-95 transition text-[11px] font-bold"
+              class="shrink-0 btn-theme-primary rounded-2xl px-2.5 sm:px-3 py-2 flex items-center gap-1.5 shadow-sm active:scale-95 transition text-[11px] font-bold"
               title="智慧貼上行程或使用 Gemini AI 小助手規劃與匯入"
             >
               <i class="fa-solid fa-wand-magic-sparkles text-xs" :style="{ color: activeTheme.accentLight }"></i>
-              <span class="hidden sm:inline">AI / 智慧貼上</span>
+              <span class="hidden sm:inline">AI / 貼上</span>
               <span class="sm:hidden">AI助手</span>
             </button>
 
+            <!-- Collapsible Pocket Wish List Toggle (備選口袋清單) -->
             <button
-              @click="openTranslatorModal()"
-              class="flex-1 min-w-0 card-theme border rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 shadow-sm active:scale-[0.99] transition"
+              type="button"
+              @click="togglePocketDrawer()"
+              class="flex-1 min-w-0 border rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1.5 shadow-sm active:scale-[0.98] transition text-[11px] font-bold"
+              :class="showPocketDrawer
+                ? 'bg-amber-500 text-white border-amber-500'
+                : 'bg-white hover:bg-amber-50/60 text-amber-800 border-amber-200/90'"
+              title="展開備選口袋清單（先收藏餐廳／雨備景點，隨時一鍵排入行程）"
             >
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="w-6 h-6 rounded-lg bg-theme-soft text-theme-primary flex items-center justify-center text-xs shrink-0">
-                  <i class="fa-solid fa-comments"></i>
+              <span class="flex items-center gap-1.5 min-w-0">
+                <i class="fa-solid fa-star text-xs shrink-0" :class="showPocketDrawer ? 'text-white' : 'text-amber-500'"></i>
+                <span class="truncate">口袋清單</span>
+              </span>
+              <span class="flex items-center gap-1 shrink-0">
+                <span
+                  class="text-[10px] px-1.5 py-0.2 rounded-full"
+                  :class="showPocketDrawer ? 'bg-white/25 text-white' : 'bg-amber-100/90 text-amber-800'"
+                >
+                  {{ activePocketList.length }}
                 </span>
-                <span class="text-[11px] font-bold text-slate-700 truncate">
-                  {{ activeTrip.langShort }}翻譯
-                </span>
-              </div>
-              <i class="fa-solid fa-chevron-right text-[10px] text-slate-400 shrink-0"></i>
+                <i
+                  class="fa-solid fa-chevron-down text-[9px] transition-transform duration-200"
+                  :class="showPocketDrawer ? 'rotate-180' : ''"
+                ></i>
+              </span>
             </button>
 
             <!-- Collapsible Full Trip Overview Toggle -->
             <button
-              @click="showTripOverview = !showTripOverview"
+              type="button"
+              @click="toggleTripOverview()"
               class="shrink-0 border rounded-2xl px-2.5 sm:px-3 py-2 flex items-center gap-1.5 shadow-sm active:scale-95 transition text-[11px] font-bold"
               :style="showTripOverview
                 ? { backgroundColor: activeTheme.primary, color: '#FFFFFF', borderColor: activeTheme.primary }
@@ -1441,7 +1585,7 @@
               title="展開或收合 Day 1～Day X 全行程鳥瞰總覽"
             >
               <i class="fa-solid fa-layer-group text-xs"></i>
-              <span class="hidden sm:inline">全行程總覽</span>
+              <span class="hidden sm:inline">總覽</span>
               <span class="sm:hidden">總覽</span>
               <span
                 class="text-[10px] px-1.5 py-0.2 rounded-full"
@@ -1466,6 +1610,156 @@
               <span class="hidden sm:inline">列印</span>
             </button>
           </div>
+
+          <!-- Collapsible Pocket Wish List Drawer (備選口袋清單) -->
+          <transition name="sheet-fade">
+            <div v-if="showPocketDrawer" class="shrink-0 px-4 pt-1.5 pb-1 z-20">
+              <div class="card-theme rounded-2xl border border-amber-200/90 shadow-md overflow-hidden">
+                <div class="px-3.5 py-2 border-b border-amber-200/70 bg-amber-50/90 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-900 min-w-0">
+                    <i class="fa-solid fa-star text-amber-500 shrink-0"></i>
+                    <span class="truncate">備選口袋清單（未排天數・同步標記於地圖）</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button
+                      v-if="!isReadOnlyMode"
+                      type="button"
+                      @click="openPocketModal()"
+                      class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold shadow-sm transition active:scale-95 flex items-center gap-1"
+                    >
+                      <i class="fa-solid fa-plus text-[9px]"></i>
+                      <span>加入口袋</span>
+                    </button>
+                    <button
+                      type="button"
+                      @click="showPocketDrawer = false"
+                      class="text-[10px] font-bold text-amber-800/80 hover:text-amber-950 px-2 py-1 rounded-lg bg-white/80"
+                    >
+                      收合
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Category Filter Chips -->
+                <div v-if="activePocketList.length > 0" class="px-3 py-2 bg-white border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <button
+                    type="button"
+                    @click="pocketFilterCategory = '全部'"
+                    :class="pocketFilterCategory === '全部' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                    class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition"
+                  >
+                    全部 ({{ activePocketList.length }})
+                  </button>
+                  <button
+                    type="button"
+                    v-for="cat in categories"
+                    :key="'pk-f-' + cat"
+                    @click="pocketFilterCategory = cat"
+                    :class="pocketFilterCategory === cat ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                    class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition"
+                  >
+                    {{ cat }}
+                  </button>
+                </div>
+
+                <div class="max-h-[36vh] overflow-y-auto p-2.5 space-y-2 no-scrollbar bg-[#FAF9F6]">
+                  <div v-if="filteredPocketList.length === 0" class="bg-white rounded-xl p-5 border border-dashed border-amber-200 text-center space-y-2">
+                    <p class="text-xs font-semibold text-slate-500">
+                      {{ activePocketList.length === 0 ? '還沒收藏備選景點或雨備餐廳' : `「${pocketFilterCategory}」分類尚無口袋景點` }}
+                    </p>
+                    <button
+                      v-if="!isReadOnlyMode"
+                      type="button"
+                      @click="openPocketModal()"
+                      class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-sm transition active:scale-95"
+                    >
+                      + 新增第一個口袋景點
+                    </button>
+                  </div>
+
+                  <div
+                    v-for="pk in filteredPocketList"
+                    :key="pk.id"
+                    class="bg-white rounded-xl p-2.5 border border-slate-200/80 shadow-[0_1px_4px_rgba(15,23,42,0.03)] flex items-start gap-2.5"
+                  >
+                    <!-- Pocket Left Thumbnail -->
+                    <div class="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-amber-200/80 bg-amber-50/70 flex items-center justify-center">
+                      <img
+                        v-if="getSpotThumbUrl(pk)"
+                        :src="getSpotThumbUrl(pk)"
+                        :alt="pk.title"
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        @error="onSpotThumbError(pk)"
+                        class="w-full h-full object-cover"
+                      />
+                      <i v-else :class="categoryConfig[pk.category]?.icon || 'fa-solid fa-star'" class="text-base text-amber-500"></i>
+                      <span class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[8px] flex items-center justify-center shadow">
+                        <i class="fa-solid fa-star"></i>
+                      </span>
+                    </div>
+
+                    <!-- Pocket Info + Actions -->
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-start justify-between gap-1.5">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span :class="categoryConfig[pk.category]?.badge || 'bg-slate-100 text-slate-600'" class="text-[9px] font-bold px-1.5 py-0.5 rounded-md">
+                              {{ pk.category }}
+                            </span>
+                            <span v-if="getDistanceText(pk)" class="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-md">
+                              距定位 {{ getDistanceText(pk) }}
+                            </span>
+                          </div>
+                          <h4 class="text-xs font-bold text-slate-900 mt-1 truncate">{{ pk.title }}</h4>
+                          <p v-if="pk.note" class="text-[10.5px] text-slate-500 truncate mt-0.5">{{ pk.note }}</p>
+                        </div>
+                        <div v-if="!isReadOnlyMode" class="flex items-center gap-0.5 shrink-0">
+                          <button type="button" @click="openPocketModal(pk)" class="w-6 h-6 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center" title="編輯">
+                            <i class="fa-solid fa-pen text-[10px]"></i>
+                          </button>
+                          <button type="button" @click="deletePocketItem(pk.id)" class="w-6 h-6 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center" title="移除">
+                            <i class="fa-solid fa-trash text-[10px]"></i>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="mt-2 flex items-center justify-between gap-1.5 flex-wrap">
+                        <button
+                          v-if="!isReadOnlyMode"
+                          type="button"
+                          @click="schedulePocketItem(pk)"
+                          class="btn-theme-primary px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 active:scale-95 transition"
+                        >
+                          <i class="fa-solid fa-calendar-plus text-[9px]"></i>
+                          <span>排入 Day {{ selectedDay }}</span>
+                        </button>
+                        <div class="flex items-center gap-1">
+                          <button
+                            v-if="hasCoordinatePair(pk.lat, pk.lng)"
+                            type="button"
+                            @click="focusPocketOnMap(pk)"
+                            class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold active:scale-95 transition flex items-center gap-1"
+                          >
+                            <i class="fa-regular fa-map text-[9px]" :style="{ color: activeTheme.primary }"></i>
+                            <span>看地圖</span>
+                          </button>
+                          <button
+                            v-else-if="!isReadOnlyMode"
+                            type="button"
+                            @click="openPocketModal(pk)"
+                            class="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold"
+                          >
+                            補座標
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </transition>
 
           <!-- Collapsible Day 1 ~ Day X Trip Overview Drawer -->
           <transition name="sheet-fade">
@@ -1513,6 +1807,7 @@
                         <span class="text-[10px] text-slate-400">· {{ ov.items.length }} 站</span>
                       </div>
                       <button
+                        v-if="!isReadOnlyMode"
                         type="button"
                         @click.stop="openItineraryModal(null, ov.day)"
                         class="text-[10px] font-semibold px-2 py-0.5 rounded-lg hover:bg-slate-100 transition"
@@ -1573,7 +1868,7 @@
               </span>
               <!-- Delete Selected Day Button -->
               <button
-                v-if="selectedDay === day && activeTrip.days.length > 1"
+                v-if="!isReadOnlyMode && selectedDay === day && activeTrip.days.length > 1"
                 @click.stop="confirmDeleteDay(day)"
                 title="刪除這一天"
                 class="ml-0.5 w-5 h-5 rounded-full bg-white/20 hover:bg-rose-500 text-white flex items-center justify-center transition active:scale-90"
@@ -1584,6 +1879,7 @@
 
             <!-- Add Day Button -->
             <button
+              v-if="!isReadOnlyMode"
               @click="addDay"
               class="shrink-0 px-3.5 py-2 rounded-full bg-white border border-dashed text-xs font-semibold transition active:scale-95 flex items-center gap-1"
               :style="{ borderColor: activeTheme.primary, color: activeTheme.primary }"
@@ -1594,14 +1890,14 @@
           </div>
 
           <!-- Daily Route Distance & Drag-Reorder Hint Bar -->
-          <div v-if="currentDayTotalDistanceText || currentDayItems.length >= 2" class="shrink-0 px-4 pb-1.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+          <div v-if="currentDayTotalDistanceText || (!isReadOnlyMode && currentDayItems.length >= 2)" class="shrink-0 px-4 pb-1.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
             <span v-if="currentDayTotalDistanceText" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 border border-slate-200/80 text-slate-600 font-semibold shadow-sm">
               <i class="fa-solid fa-route text-[10px]" :style="{ color: activeTheme.primary }"></i>
               <span>Day {{ selectedDay }} 動線總計：直線約 {{ currentDayTotalDistanceText }}</span>
             </span>
-            <span v-if="currentDayItems.length >= 2" class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium">
+            <span v-if="!isReadOnlyMode && currentDayItems.length >= 2" class="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium">
               <i class="fa-solid fa-grip-vertical text-[9px]"></i>
-              <span>拖拉左側把手可調整順序（時間自動對調）</span>
+              <span>拖拉把手可調整順序（時間自動對調）</span>
             </span>
           </div>
 
@@ -1618,7 +1914,7 @@
               <p class="text-xs text-slate-400 mt-1 mb-4">
                 點擊下方按鈕新增 {{ activeTrip.destinationName }} 景點，系統會自動定位座標與抓取當地氣溫！
               </p>
-              <div class="flex items-center flex-wrap justify-center gap-2">
+              <div v-if="!isReadOnlyMode" class="flex items-center flex-wrap justify-center gap-2">
                 <button @click="openItineraryModal()" class="btn-theme-primary px-4 py-2.5 rounded-xl text-xs font-semibold active:scale-95 transition">
                   + 新增行程
                 </button>
@@ -1659,8 +1955,15 @@
                   :class="idx > 0 && !getLegInfo(currentDayItems[idx - 1], item) ? 'mt-3.5' : ''"
                 >
                   <div :id="'itinerary-card-' + item.id" class="relative">
-                    <!-- Timeline Number Dot -->
+                    <!-- Adaptive Timeline Rail Node: Small dot when card has photo badge; Numbered v14 dot when full-width -->
                     <div
+                      v-if="getSpotThumbUrl(item)"
+                      class="absolute -left-[18px] top-7 w-3 h-3 rounded-full border-2 border-white shadow-sm z-10 transition-transform"
+                      :class="selectedMapItemId === item.id ? 'scale-125' : ''"
+                      :style="{ backgroundColor: categoryConfig[item.category]?.dot || activeTheme.primary }"
+                    ></div>
+                    <div
+                      v-else
                       class="absolute -left-[22px] top-4 w-5 h-5 rounded-full border-2 border-white shadow-sm z-10 flex items-center justify-center text-[10px] font-bold text-white transition-transform"
                       :class="selectedMapItemId === item.id ? 'scale-125' : ''"
                       :style="{ backgroundColor: categoryConfig[item.category]?.dot || activeTheme.primary }"
@@ -1668,71 +1971,172 @@
                       {{ idx + 1 }}
                     </div>
 
-                    <!-- Itinerary Card -->
+                    <!-- Adaptive Itinerary Card (v16: Thumbnail only when photo exists; Full-width v14 when no photo) -->
                     <div
                       @click="onItineraryCardClick(item)"
-                      class="card-theme rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] border transition hover:shadow-md"
+                      class="card-theme rounded-2xl p-3.5 sm:p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] border transition hover:shadow-md"
                       :class="isDesktopSplit ? 'cursor-pointer' : ''"
                       :style="selectedMapItemId === item.id
                         ? { borderColor: activeTheme.primary, boxShadow: `0 0 0 2px ${activeTheme.primary}30` }
                         : {}"
                     >
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                          <button
-                            v-if="currentDayItems.length > 1"
-                            type="button"
-                            @click.stop
-                            class="drag-handle w-6 h-7 -ml-1 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition shrink-0"
-                            title="按住上下拖拉調整行程順序"
-                          >
-                            <i class="fa-solid fa-grip-vertical text-xs"></i>
-                          </button>
+                      <!-- LAYOUT A: Photo Available -> Left Rounded-Square Thumbnail + Corner Number Badge -->
+                      <div v-if="getSpotThumbUrl(item)" class="flex items-start gap-3">
+                        <div class="relative shrink-0">
+                          <div class="w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-slate-100">
+                            <img
+                              :src="getSpotThumbUrl(item)"
+                              :alt="item.title"
+                              loading="lazy"
+                              decoding="async"
+                              referrerpolicy="no-referrer"
+                              @error="onSpotThumbError(item)"
+                              class="w-full h-full object-cover"
+                            />
+                          </div>
                           <span
-                            class="text-xs font-bold px-2.5 py-1 rounded-lg tracking-wide"
-                            :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary }"
+                            class="absolute -top-1.5 -left-1.5 min-w-[22px] h-[22px] px-1 rounded-full border-2 border-white text-white text-[11px] font-extrabold flex items-center justify-center shadow-sm"
+                            :style="{ backgroundColor: categoryConfig[item.category]?.dot || activeTheme.primary }"
                           >
-                            {{ item.time }}
+                            {{ idx + 1 }}
                           </span>
-                        <span :class="categoryConfig[item.category]?.badge || 'bg-slate-100 text-slate-600'" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1">
-                          <i :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-[10px]"></i>
-                          {{ item.category }}
-                        </span>
-                        <span
-                          v-if="item.bookingStatus === '需預約'"
-                          class="text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200/80 flex items-center gap-1"
-                        >
-                          <i class="fa-solid fa-bell text-[9px]"></i>
-                          <span>需預約</span>
-                        </span>
-                        <span
-                          v-else-if="item.bookingStatus === '已訂票'"
-                          class="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center gap-1"
-                        >
-                          <i class="fa-solid fa-ticket text-[9px]"></i>
-                          <span>已訂票</span>
-                        </span>
+                        </div>
+
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-start justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                              <span
+                                class="text-[11px] font-bold px-2 py-0.5 rounded-lg tracking-wide"
+                                :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary }"
+                              >
+                                {{ item.time }}
+                              </span>
+                              <span :class="categoryConfig[item.category]?.badge || 'bg-slate-100 text-slate-600'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg flex items-center gap-1">
+                                <i :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-[9px]"></i>
+                                {{ item.category }}
+                              </span>
+                              <span
+                                v-if="item.bookingStatus === '需預約'"
+                                class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-200/80 flex items-center gap-1"
+                              >
+                                <i class="fa-solid fa-bell text-[8px]"></i>
+                                <span>需預約</span>
+                              </span>
+                              <span
+                                v-else-if="item.bookingStatus === '已訂票'"
+                                class="text-[10px] font-bold px-1.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center gap-1"
+                              >
+                                <i class="fa-solid fa-ticket text-[8px]"></i>
+                                <span>已訂票</span>
+                              </span>
+                            </div>
+
+                            <div class="flex items-center gap-0.5 shrink-0" @click.stop>
+                              <button
+                                v-if="!isReadOnlyMode && currentDayItems.length > 1"
+                                type="button"
+                                @click.stop
+                                class="drag-handle w-6 h-7 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition shrink-0"
+                                title="按住上下拖拉調整行程順序"
+                              >
+                                <i class="fa-solid fa-grip-vertical text-xs"></i>
+                              </button>
+                              <button
+                                @click="openBigCard({ title: item.title, detail: item.note || activeTrip.destinationName, subtitle: `Day ${item.day} · ${item.time} · ${item.category}`, badge: '給司機／店員看 · 行程大字卡', speechLang: activeTrip.speechLang })"
+                                class="w-7 h-7 rounded-lg text-slate-400 hover:text-theme-primary hover:bg-theme-soft flex items-center justify-center transition active:scale-90"
+                                title="放大顯示給司機或店員看"
+                              >
+                                <i class="fa-solid fa-display text-[11px]"></i>
+                              </button>
+                              <button
+                                v-if="!isReadOnlyMode"
+                                @click="moveItineraryToPocket(item)"
+                                class="w-7 h-7 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 flex items-center justify-center transition active:scale-90"
+                                title="先移回備選口袋清單"
+                              >
+                                <i class="fa-regular fa-star text-[11px]"></i>
+                              </button>
+                              <button v-if="!isReadOnlyMode" @click="openItineraryModal(item)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition active:scale-90" title="編輯或搬移天數">
+                                <i class="fa-solid fa-pen text-[11px]"></i>
+                              </button>
+                              <button v-if="!isReadOnlyMode" @click="deleteItinerary(item.id)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center transition active:scale-90" title="刪除">
+                                <i class="fa-solid fa-trash text-[11px]"></i>
+                              </button>
+                            </div>
+                          </div>
+
+                          <h3 class="text-[15px] font-bold text-slate-900 mt-1.5 leading-snug break-words">{{ item.title }}</h3>
+                          <p v-if="item.note" class="text-xs text-slate-500 mt-1 leading-relaxed break-words">{{ item.note }}</p>
+                        </div>
                       </div>
 
-                      <div class="flex items-center gap-1" @click.stop>
-                        <button
-                          @click="openBigCard({ title: item.title, detail: item.note || activeTrip.destinationName, subtitle: `Day ${item.day} · ${item.time} · ${item.category}`, badge: '給司機／店員看 · 行程大字卡', speechLang: activeTrip.speechLang })"
-                          class="w-7 h-7 rounded-lg text-slate-400 hover:text-theme-primary hover:bg-theme-soft flex items-center justify-center transition active:scale-90"
-                          title="放大顯示給司機或店員看"
-                        >
-                          <i class="fa-solid fa-display text-[11px]"></i>
-                        </button>
-                        <button @click="openItineraryModal(item)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition active:scale-90" title="編輯或搬移天數">
-                          <i class="fa-solid fa-pen text-[11px]"></i>
-                        </button>
-                        <button @click="deleteItinerary(item.id)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center transition active:scale-90" title="刪除">
-                          <i class="fa-solid fa-trash text-[11px]"></i>
-                        </button>
-                      </div>
-                    </div>
+                      <!-- LAYOUT B: No Photo -> Clean Full-Width v14 Card (Zero Wasted Space) -->
+                      <template v-else>
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                            <button
+                              v-if="!isReadOnlyMode && currentDayItems.length > 1"
+                              type="button"
+                              @click.stop
+                              class="drag-handle w-6 h-7 -ml-1 rounded-lg text-slate-300 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition shrink-0"
+                              title="按住上下拖拉調整行程順序"
+                            >
+                              <i class="fa-solid fa-grip-vertical text-xs"></i>
+                            </button>
+                            <span
+                              class="text-xs font-bold px-2.5 py-1 rounded-lg tracking-wide"
+                              :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary }"
+                            >
+                              {{ item.time }}
+                            </span>
+                            <span :class="categoryConfig[item.category]?.badge || 'bg-slate-100 text-slate-600'" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1">
+                              <i :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-[10px]"></i>
+                              {{ item.category }}
+                            </span>
+                            <span
+                              v-if="item.bookingStatus === '需預約'"
+                              class="text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200/80 flex items-center gap-1"
+                            >
+                              <i class="fa-solid fa-bell text-[9px]"></i>
+                              <span>需預約</span>
+                            </span>
+                            <span
+                              v-else-if="item.bookingStatus === '已訂票'"
+                              class="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 flex items-center gap-1"
+                            >
+                              <i class="fa-solid fa-ticket text-[9px]"></i>
+                              <span>已訂票</span>
+                            </span>
+                          </div>
 
-                    <h3 class="text-[15px] font-bold text-slate-800 mt-2.5 leading-snug">{{ item.title }}</h3>
-                    <p v-if="item.note" class="text-xs text-slate-500 mt-1 leading-relaxed">{{ item.note }}</p>
+                          <div class="flex items-center gap-0.5 shrink-0" @click.stop>
+                            <button
+                              @click="openBigCard({ title: item.title, detail: item.note || activeTrip.destinationName, subtitle: `Day ${item.day} · ${item.time} · ${item.category}`, badge: '給司機／店員看 · 行程大字卡', speechLang: activeTrip.speechLang })"
+                              class="w-7 h-7 rounded-lg text-slate-400 hover:text-theme-primary hover:bg-theme-soft flex items-center justify-center transition active:scale-90"
+                              title="放大顯示給司機或店員看"
+                            >
+                              <i class="fa-solid fa-display text-[11px]"></i>
+                            </button>
+                            <button
+                              v-if="!isReadOnlyMode"
+                              @click="moveItineraryToPocket(item)"
+                              class="w-7 h-7 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 flex items-center justify-center transition active:scale-90"
+                              title="先移回備選口袋清單"
+                            >
+                              <i class="fa-regular fa-star text-[11px]"></i>
+                            </button>
+                            <button v-if="!isReadOnlyMode" @click="openItineraryModal(item)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition active:scale-90" title="編輯或搬移天數">
+                              <i class="fa-solid fa-pen text-[11px]"></i>
+                            </button>
+                            <button v-if="!isReadOnlyMode" @click="deleteItinerary(item.id)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center transition active:scale-90" title="刪除">
+                              <i class="fa-solid fa-trash text-[11px]"></i>
+                            </button>
+                          </div>
+                        </div>
+
+                        <h3 class="text-[15px] font-bold text-slate-900 mt-2.5 leading-snug break-words">{{ item.title }}</h3>
+                        <p v-if="item.note" class="text-xs text-slate-500 mt-1 leading-relaxed break-words">{{ item.note }}</p>
+                      </template>
 
                     <!-- Quick-Open Per-Companion Vouchers & Booking Codes -->
                     <div v-if="getRecordTickets(item, false).length > 0" class="mt-2 flex flex-wrap items-center gap-1.5" @click.stop>
@@ -1809,7 +2213,7 @@
                           </span>
                         </template>
                         <button
-                          v-else
+                          v-else-if="!isReadOnlyMode"
                           type="button"
                           @click="openItineraryModal(item, null, true)"
                           class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-[10px] font-bold transition active:scale-95"
@@ -1817,10 +2221,12 @@
                           <i class="fa-solid fa-location-crosshairs text-[9px]"></i>
                           <span>未定位 · 點此精準定位</span>
                         </button>
+                        <span v-else class="text-[10px] text-slate-400">尚未標記座標</span>
                       </div>
 
                       <div class="flex items-center gap-1.5 shrink-0">
                         <button
+                          v-if="!isReadOnlyMode"
                           type="button"
                           @click="recordExpenseFromItinerary(item)"
                           class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-[11px] font-bold transition active:scale-95 flex items-center gap-1"
@@ -1891,6 +2297,7 @@
 
           <!-- Floating Action Button (FAB) pinned to Left Pane -->
           <button
+            v-if="!isReadOnlyMode"
             @click="openItineraryModal()"
             class="btn-theme-primary absolute bottom-6 right-5 w-14 h-14 rounded-2xl flex items-center justify-center hover:brightness-110 active:scale-90 transition z-30"
             title="新增行程"
@@ -1939,6 +2346,29 @@
 
             <!-- Bottom-Right Split-Map Quick Action Buttons -->
             <div class="absolute right-3 bottom-4 z-30 flex flex-col gap-2">
+              <button
+                type="button"
+                @click="toggleMapRichMarkers"
+                :title="mapRichMarkers ? '目前為圓形縮圖＋地名模式，點擊切回精簡圖釘' : '切換為圓形縮圖＋常駐地名模式'"
+                class="h-10 px-2 rounded-2xl shadow-lg border backdrop-blur-md flex flex-col items-center justify-center active:scale-90 transition"
+                :class="mapRichMarkers ? 'bg-slate-900 text-white border-slate-900' : 'bg-white/95 hover:bg-white text-slate-700 border-slate-200/80'"
+              >
+                <i :class="mapRichMarkers ? 'fa-regular fa-image' : 'fa-solid fa-location-dot'" class="text-xs"></i>
+                <span class="text-[9px] font-bold leading-none mt-0.5">{{ mapRichMarkers ? '縮圖' : '精簡' }}</span>
+              </button>
+
+              <button
+                v-if="pocketMapItems.length > 0"
+                type="button"
+                @click="togglePocketOnMap"
+                :title="showPocketOnMap ? '隱藏地圖上的口袋清單標記' : '在地圖顯示備選口袋景點'"
+                class="h-10 px-2 rounded-2xl shadow-lg border backdrop-blur-md flex flex-col items-center justify-center active:scale-90 transition"
+                :class="showPocketOnMap ? 'bg-amber-500 text-white border-amber-500' : 'bg-white/95 hover:bg-white text-amber-700 border-amber-200/90'"
+              >
+                <i class="fa-solid fa-star text-xs"></i>
+                <span class="text-[9px] font-bold leading-none mt-0.5">口袋</span>
+              </button>
+
               <button
                 @click="cycleMapStyle"
                 :title="'切換地圖風格：目前為 ' + currentMapStyleLabel"
@@ -2025,7 +2455,30 @@
       </div>
 
       <!-- Right-Side Floating Map Action Buttons -->
-      <div class="absolute right-3 bottom-40 z-30 flex flex-col gap-2.5">
+      <div class="absolute right-3 bottom-40 z-30 flex flex-col gap-2">
+        <button
+          type="button"
+          @click="toggleMapRichMarkers"
+          :title="mapRichMarkers ? '目前為圓形縮圖＋地名模式，點擊切回精簡圖釘' : '切換為圓形縮圖＋常駐地名模式'"
+          class="h-11 px-2 rounded-2xl shadow-lg border backdrop-blur-md flex flex-col items-center justify-center active:scale-90 transition"
+          :class="mapRichMarkers ? 'bg-slate-900 text-white border-slate-900' : 'bg-white/95 hover:bg-white text-slate-700 border-slate-200/80'"
+        >
+          <i :class="mapRichMarkers ? 'fa-regular fa-image' : 'fa-solid fa-location-dot'" class="text-sm"></i>
+          <span class="text-[9px] font-bold leading-none mt-0.5">{{ mapRichMarkers ? '縮圖' : '精簡' }}</span>
+        </button>
+
+        <button
+          v-if="pocketMapItems.length > 0"
+          type="button"
+          @click="togglePocketOnMap"
+          :title="showPocketOnMap ? '隱藏地圖上的口袋清單標記' : '在地圖顯示備選口袋景點'"
+          class="h-11 px-2 rounded-2xl shadow-lg border backdrop-blur-md flex flex-col items-center justify-center active:scale-90 transition"
+          :class="showPocketOnMap ? 'bg-amber-500 text-white border-amber-500' : 'bg-white/95 hover:bg-white text-amber-700 border-amber-200/90'"
+        >
+          <i class="fa-solid fa-star text-sm"></i>
+          <span class="text-[9px] font-bold leading-none mt-0.5">口袋</span>
+        </button>
+
         <button
           @click="cycleMapStyle"
           :title="'切換地圖風格：目前為 ' + currentMapStyleLabel"
@@ -2057,7 +2510,7 @@
       <div v-if="activeTrip" class="absolute bottom-3 left-0 right-0 z-30 px-3 pointer-events-none">
         <div v-if="mapItems.length === 0" class="pointer-events-auto bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg text-center mx-1 border border-slate-100">
           <p class="text-xs text-slate-600 font-semibold">Day {{ selectedDay }} 尚無含座標的景點（地圖已定位至 {{ activeTrip.destinationName }}）</p>
-          <button @click="activeTab = 'itinerary'; openItineraryModal()" class="btn-theme-primary mt-2 px-3.5 py-1.5 rounded-xl text-[11px] font-semibold">
+          <button v-if="!isReadOnlyMode" @click="activeTab = 'itinerary'; openItineraryModal()" class="btn-theme-primary mt-2 px-3.5 py-1.5 rounded-xl text-[11px] font-semibold">
             + 新增行程並自動釘選
           </button>
         </div>
@@ -2088,8 +2541,27 @@
               </div>
             </div>
 
-            <h4 class="text-sm font-bold text-slate-800 mt-1.5 truncate">{{ item.title }}</h4>
-            <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ item.note || '點擊卡片飛躍至地圖位置' }}</p>
+            <div class="flex items-center gap-2.5 mt-2">
+              <div
+                class="w-11 h-11 rounded-xl overflow-hidden shrink-0 border border-slate-200/80 flex items-center justify-center"
+                :style="getSpotThumbUrl(item) ? { backgroundColor: '#F1F5F9' } : { backgroundColor: activeTheme.primarySoft }"
+              >
+                <img
+                  v-if="getSpotThumbUrl(item)"
+                  :src="getSpotThumbUrl(item)"
+                  :alt="item.title"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  @error="onSpotThumbError(item)"
+                  class="w-full h-full object-cover"
+                />
+                <i v-else :class="categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot'" class="text-sm" :style="{ color: categoryConfig[item.category]?.dot || activeTheme.primary }"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <h4 class="text-sm font-bold text-slate-800 truncate">{{ item.title }}</h4>
+                <p class="text-[11px] text-slate-500 truncate mt-0.5">{{ item.note || '點擊卡片飛躍至地圖位置' }}</p>
+              </div>
+            </div>
 
             <div class="mt-2.5 flex items-center justify-between gap-2">
               <span class="text-[10px] text-slate-400 font-mono">{{ Number(item.lat).toFixed(4) }}, {{ Number(item.lng).toFixed(4) }}</span>
@@ -2118,8 +2590,8 @@
           <div class="space-y-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:space-y-0 lg:items-start">
             <!-- Left Column (Desktop): FX + Dashboard + Companions -->
             <div class="space-y-4 lg:col-span-5 lg:sticky lg:top-0">
-              <!-- Dynamic Local Currency Exchange Rate Card -->
-              <div v-if="activeTrip.currencyCode !== 'TWD'" class="card-theme rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] border">
+              <!-- Dynamic Local Currency Exchange Rate Card + Exchange Log & Weighted Average Rate (v16) -->
+              <div v-if="activeTrip.currencyCode !== 'TWD'" class="card-theme rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)] border space-y-3">
                 <div class="flex items-center justify-between gap-3">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-sm shrink-0">
@@ -2128,7 +2600,7 @@
                     <div class="min-w-0">
                       <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                         <span class="truncate">{{ activeTrip.currencyName }} 匯率設定</span>
-                        <button @click="refreshActiveTripExchangeRate" class="text-[10px] font-semibold text-theme-primary hover:underline shrink-0">
+                        <button v-if="!isReadOnlyMode" @click="refreshActiveTripExchangeRate" class="text-[10px] font-semibold text-theme-primary hover:underline shrink-0">
                           <i class="fa-solid fa-arrows-rotate" :class="isFetchingRate ? 'fa-spin' : ''"></i> 更新
                         </button>
                       </div>
@@ -2142,11 +2614,173 @@
                       type="number"
                       step="0.0001"
                       min="0.0001"
+                      :disabled="isReadOnlyMode"
                       v-model.number="activeTrip.exchangeRate"
                       @change="persistActiveTrip"
-                      class="w-16 bg-transparent text-right text-sm font-bold text-theme-primary focus:outline-none"
+                      class="w-16 bg-transparent text-right text-sm font-bold text-theme-primary focus:outline-none disabled:opacity-80"
                     />
                     <span class="text-xs font-semibold text-slate-500">TWD</span>
+                  </div>
+                </div>
+
+                <!-- Collapsible Currency Exchange Log Toggle Bar -->
+                <div class="pt-2.5 border-t border-slate-100">
+                  <button
+                    type="button"
+                    @click="showExchangeLog = !showExchangeLog"
+                    class="w-full flex items-center justify-between gap-2 text-left rounded-xl px-2.5 py-2 transition"
+                    :class="showExchangeLog ? 'bg-amber-50/90 text-amber-900' : 'bg-slate-50 hover:bg-amber-50/50 text-slate-700'"
+                  >
+                    <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                      <i class="fa-solid fa-money-bill-transfer text-xs text-amber-600 shrink-0"></i>
+                      <span class="text-[11px] font-bold">換匯紀錄 ({{ activeExchangeRecords.length }})</span>
+                      <span
+                        v-if="exchangeSummary.count > 0"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-amber-800 border border-amber-200/80"
+                      >
+                        真實均價 {{ formatFxRate(exchangeSummary.avgRate) }}
+                      </span>
+                    </div>
+                    <span class="text-[10px] font-semibold text-slate-400 flex items-center gap-1 shrink-0">
+                      <span>{{ showExchangeLog ? '收合' : '展開' }}</span>
+                      <i class="fa-solid fa-chevron-down text-[9px] transition-transform duration-200" :class="showExchangeLog ? 'rotate-180' : ''"></i>
+                    </span>
+                  </button>
+
+                  <!-- Expanded Exchange Log Panel -->
+                  <div v-if="showExchangeLog" class="mt-2.5 space-y-3">
+                    <!-- Weighted Average & Foreign Cash Balance Summary -->
+                    <div v-if="exchangeSummary.count > 0" class="rounded-xl bg-[#FAF9F6] border border-amber-200/70 p-3 space-y-2.5">
+                      <div class="grid grid-cols-3 gap-1.5 text-center">
+                        <div class="bg-white rounded-lg p-2 border border-slate-100">
+                          <div class="text-[9px] text-slate-400 font-semibold">累計台幣成本</div>
+                          <div class="text-[11px] font-bold text-slate-900 mt-0.5 font-mono">NT$ {{ formatAmount(exchangeSummary.totalTwd, 'TWD') }}</div>
+                        </div>
+                        <div class="bg-white rounded-lg p-2 border border-slate-100">
+                          <div class="text-[9px] text-slate-400 font-semibold">累計換得{{ activeTrip.currencyName }}</div>
+                          <div class="text-[11px] font-bold text-slate-900 mt-0.5 font-mono">{{ activeTrip.currencySymbol }} {{ formatAmount(exchangeSummary.totalForeign, activeTrip.currencyCode) }}</div>
+                        </div>
+                        <div class="bg-white rounded-lg p-2 border border-slate-100">
+                          <div class="text-[9px] text-slate-400 font-semibold">扣外幣花費剩餘</div>
+                          <div
+                            class="text-[11px] font-bold mt-0.5 font-mono"
+                            :class="exchangeSummary.remainingForeign < 0 ? 'text-rose-600' : 'text-emerald-700'"
+                          >
+                            {{ exchangeSummary.remainingForeign < 0 ? '-' : '' }}{{ activeTrip.currencySymbol }} {{ formatAmount(Math.abs(exchangeSummary.remainingForeign), activeTrip.currencyCode) }}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center justify-between gap-2 flex-wrap bg-white rounded-xl px-3 py-2 border border-amber-200/70">
+                        <div class="text-[11px] font-bold text-amber-900">
+                          真實平均匯率：<span class="font-mono text-xs">1 {{ activeTrip.currencyCode }} = {{ formatFxRate(exchangeSummary.avgRate) }} TWD</span>
+                        </div>
+                        <button
+                          v-if="!isReadOnlyMode"
+                          type="button"
+                          @click="applyWeightedAverageRate"
+                          class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold shadow-sm transition active:scale-95 shrink-0"
+                        >
+                          套用平均匯率
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Quick Add Exchange Batch Form -->
+                    <form v-if="!isReadOnlyMode" @submit.prevent="addExchangeRecord" class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2">
+                      <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-700">新增一筆換匯紀錄</span>
+                        <span v-if="previewBatchRateText" class="text-[10px] font-mono font-bold text-amber-700">
+                          本次 ≈ {{ previewBatchRateText }}
+                        </span>
+                      </div>
+                      <div class="grid grid-cols-2 gap-2">
+                        <div class="min-w-0">
+                          <label class="block text-[9px] font-semibold text-slate-400 mb-0.5">支出台幣 (TWD)</label>
+                          <input
+                            v-model.number="exchangeForm.twdAmount"
+                            type="number"
+                            step="any"
+                            min="1"
+                            required
+                            placeholder="例如 10000"
+                            class="w-full h-[36px] bg-white border border-slate-200 rounded-lg px-2.5 text-xs font-bold text-slate-900 focus:outline-none"
+                          />
+                        </div>
+                        <div class="min-w-0">
+                          <label class="block text-[9px] font-semibold text-slate-400 mb-0.5">換得外幣 ({{ activeTrip.currencyCode }})</label>
+                          <input
+                            v-model.number="exchangeForm.foreignAmount"
+                            type="number"
+                            step="any"
+                            min="0.01"
+                            required
+                            :placeholder="`例如 ${activeTrip.currencyCode === 'JPY' ? '47000' : (activeTrip.currencyCode === 'THB' ? '10500' : '300')}`"
+                            class="w-full h-[36px] bg-white border border-slate-200 rounded-lg px-2.5 text-xs font-bold text-slate-900 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div class="grid grid-cols-2 gap-2">
+                        <div class="min-w-0">
+                          <input
+                            v-model="exchangeForm.date"
+                            type="date"
+                            class="ios-date-compact w-full min-w-0 bg-white border border-slate-200 rounded-lg px-2 font-semibold text-slate-700"
+                          />
+                        </div>
+                        <div class="min-w-0">
+                          <input
+                            v-model="exchangeForm.note"
+                            type="text"
+                            placeholder="管道備註（外幣ATM、SuperRich）"
+                            class="w-full h-[38px] bg-white border border-slate-200 rounded-lg px-2.5 text-xs text-slate-700 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        class="btn-theme-primary w-full py-2 rounded-xl text-xs font-bold active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+                      >
+                        <i class="fa-solid fa-plus text-[10px]"></i>
+                        <span>記錄這筆換匯並更新均價</span>
+                      </button>
+                    </form>
+
+                    <!-- Exchange Records History List -->
+                    <div v-if="activeExchangeRecords.length === 0" class="text-center text-[11px] text-slate-400 py-2">
+                      尚未記錄任何換匯明細，記錄分批換匯可自動算出最貼近實際成本的平均匯率
+                    </div>
+                    <div v-else class="space-y-1.5 max-h-48 overflow-y-auto no-scrollbar">
+                      <div
+                        v-for="rec in activeExchangeRecords"
+                        :key="rec.id"
+                        class="bg-white rounded-xl px-3 py-2 border border-slate-200/80 flex items-center justify-between gap-2"
+                      >
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span v-if="rec.date" class="text-[10px] font-semibold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded">{{ formatShortDate(rec.date) }}</span>
+                            <span class="text-[10px] font-mono font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200/70">
+                              1:{{ formatFxRate(rec.rate) }}
+                            </span>
+                            <span v-if="rec.note" class="text-[11px] font-semibold text-slate-600 truncate">{{ rec.note }}</span>
+                          </div>
+                          <div class="text-xs font-bold text-slate-900 mt-0.5 font-mono">
+                            NT$ {{ formatAmount(rec.twdAmount, 'TWD') }}
+                            <span class="text-slate-400 mx-1">➔</span>
+                            <span class="text-theme-primary">{{ activeTrip.currencySymbol }} {{ formatAmount(rec.foreignAmount, activeTrip.currencyCode) }}</span>
+                          </div>
+                        </div>
+                        <button
+                          v-if="!isReadOnlyMode"
+                          type="button"
+                          @click="deleteExchangeRecord(rec.id)"
+                          class="w-7 h-7 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center shrink-0 transition"
+                          title="刪除此筆換匯"
+                        >
+                          <i class="fa-solid fa-trash text-[10px]"></i>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2197,6 +2831,7 @@
                       <span>尚未設定本趟總預算</span>
                     </span>
                     <button
+                      v-if="!isReadOnlyMode"
                       type="button"
                       @click="openBudgetEdit"
                       class="px-2.5 py-1 rounded-lg bg-white/18 hover:bg-white/28 text-white text-[10px] font-bold transition active:scale-95"
@@ -2218,6 +2853,7 @@
                         </span>
                       </div>
                       <button
+                        v-if="!isReadOnlyMode"
                         type="button"
                         @click="openBudgetEdit"
                         class="text-[10px] opacity-85 hover:opacity-100 underline font-semibold shrink-0"
@@ -2305,6 +2941,7 @@
                           </div>
                         </div>
                         <button
+                          v-if="!isReadOnlyMode"
                           type="button"
                           @click="confirmMarkSettlementPaid(s)"
                           class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-sm transition active:scale-95 flex items-center gap-1"
@@ -2418,13 +3055,13 @@
                     :style="{ backgroundColor: activeTheme.primarySoft, color: activeTheme.primary, borderColor: activeTheme.primaryBorder }"
                   >
                     <span>{{ person }}</span>
-                    <button @click="removeCompanion(person)" class="w-4 h-4 rounded-full hover:bg-black/10 flex items-center justify-center transition">
+                    <button v-if="!isReadOnlyMode" @click="removeCompanion(person)" class="w-4 h-4 rounded-full hover:bg-black/10 flex items-center justify-center transition">
                       <i class="fa-solid fa-xmark text-[10px]"></i>
                     </button>
                   </div>
                 </div>
 
-                <form @submit.prevent="addCompanion" class="flex gap-2">
+                <form v-if="!isReadOnlyMode" @submit.prevent="addCompanion" class="flex gap-2">
                   <input
                     v-model="newCompanionName"
                     type="text"
@@ -2442,7 +3079,7 @@
             <div class="space-y-2.5 lg:col-span-7">
               <div class="flex items-center justify-between px-1">
                 <h3 class="text-xs font-bold text-slate-700">消費明細 ({{ filteredExpenses.length }})</h3>
-                <button @click="openExpenseModal()" class="text-xs font-semibold text-theme-primary flex items-center gap-1 active:scale-95 transition">
+                <button v-if="!isReadOnlyMode" @click="openExpenseModal()" class="text-xs font-semibold text-theme-primary flex items-center gap-1 active:scale-95 transition">
                   <i class="fa-solid fa-circle-plus"></i>
                   <span>記一筆</span>
                 </button>
@@ -2534,7 +3171,7 @@
                       ? '≈ ' + activeTrip.currencySymbol + ' ' + formatAmount(exp.amount / activeTrip.exchangeRate, activeTrip.currencyCode)
                       : '≈ NT$ ' + formatAmount(exp.amount * activeTrip.exchangeRate, 'TWD') }}
                   </div>
-                  <div class="flex items-center justify-end gap-1 mt-1">
+                  <div v-if="!isReadOnlyMode" class="flex items-center justify-end gap-1 mt-1">
                     <button v-if="!exp.isSettlement" @click="openExpenseModal(exp)" class="text-[11px] text-slate-400 hover:text-slate-800 px-1.5 py-0.5 rounded" title="編輯">
                       <i class="fa-solid fa-pen"></i>
                     </button>
@@ -2550,6 +3187,7 @@
 
         <!-- Floating Add Expense Button (Pinned outside scroll container) -->
         <button
+          v-if="!isReadOnlyMode"
           @click="openExpenseModal()"
           class="btn-theme-accent absolute bottom-6 right-5 w-14 h-14 rounded-2xl flex items-center justify-center hover:brightness-105 active:scale-90 transition z-30"
           title="記一筆消費"
@@ -3059,6 +3697,41 @@
                 </div>
               </div>
 
+              <!-- Optional Custom Spot Thumbnail URL -->
+              <div class="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                    <i class="fa-regular fa-image text-[10px] text-theme-primary"></i>
+                    <span>景點縮圖網址（選填・留空自動配對實景）</span>
+                  </label>
+                  <button
+                    v-if="itineraryForm.photoUrl"
+                    type="button"
+                    @click="itineraryForm.photoUrl = ''"
+                    class="text-[10px] font-semibold text-theme-primary hover:underline shrink-0"
+                  >
+                    恢復自動抓圖
+                  </button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <div class="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-slate-200 bg-white flex items-center justify-center">
+                    <img
+                      v-if="sanitizeExternalUrl(itineraryForm.photoUrl)"
+                      :src="sanitizeExternalUrl(itineraryForm.photoUrl)"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover"
+                    />
+                    <i v-else class="fa-regular fa-image text-slate-300 text-sm"></i>
+                  </div>
+                  <input
+                    v-model="itineraryForm.photoUrl"
+                    type="url"
+                    placeholder="想換特定餐廳或景點照片可直接貼上圖片網址..."
+                    class="flex-1 h-[38px] bg-white border border-slate-200 rounded-xl px-3 text-xs text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
               <!-- Precision Coordinate Toolkit: Google Maps URL Paste + Mini-Map Pin Picker -->
               <div class="rounded-2xl border border-slate-200/90 bg-[#FAF9F6] p-3 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
@@ -3449,8 +4122,19 @@
                 <p v-if="syncErrorMsg" class="text-[11px] mt-1 opacity-90 leading-relaxed">{{ syncErrorMsg }}</p>
               </div>
 
-              <div class="space-y-3">
-                <div>
+              <!-- Read-Only Mode Notice Banner -->
+              <div v-if="isReadOnlyMode" class="rounded-2xl p-3.5 mb-3 bg-slate-900 text-white border border-slate-800 space-y-1">
+                <div class="flex items-center gap-2 text-xs font-bold text-amber-300">
+                  <i class="fa-solid fa-eye"></i>
+                  <span>目前為「唯讀檢視模式」</span>
+                </div>
+                <p class="text-[11px] text-slate-300 leading-relaxed">
+                  此連結僅供瀏覽行程、地圖導航、翻譯與另存 PDF，已自動隱藏所有編輯與刪除按鈕，避免誤改原行程。
+                </p>
+              </div>
+
+              <div class="space-y-2.5">
+                <div v-if="!isReadOnlyMode">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">協作群組房號 (獨立於你原本的曼谷房號，互不干擾)</label>
                   <div class="flex gap-2">
                     <input
@@ -3465,9 +4149,23 @@
                   </div>
                 </div>
 
-                <button @click="copyShareLink" class="w-full py-2.5 rounded-xl bg-theme-soft text-theme-primary border border-theme-soft text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition">
+                <button
+                  v-if="!isReadOnlyMode"
+                  type="button"
+                  @click="copyShareLink"
+                  class="w-full py-2.5 rounded-xl bg-theme-soft text-theme-primary border border-theme-soft text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition"
+                >
                   <i class="fa-solid fa-link"></i>
-                  <span>複製專屬共同編輯網址 (?room={{ currentRoomId }})</span>
+                  <span>複製共同編輯網址（給同行旅伴 · ?room={{ currentRoomId }}）</span>
+                </button>
+
+                <button
+                  type="button"
+                  @click="copyReadOnlyShareLink"
+                  class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-200/90 text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition"
+                >
+                  <i class="fa-solid fa-eye text-slate-600"></i>
+                  <span>複製唯讀檢視網址（給親友看 · 防誤刪 ?mode=view）</span>
                 </button>
 
                 <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/70">
@@ -3541,7 +4239,7 @@
               </div>
 
               <!-- 2. Import / Restore Card -->
-              <div class="rounded-2xl border border-slate-200/90 bg-[#FAF9F6] p-3.5 space-y-2.5">
+              <div v-if="!isReadOnlyMode" class="rounded-2xl border border-slate-200/90 bg-[#FAF9F6] p-3.5 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <h4 class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                     <i class="fa-solid fa-upload text-theme-primary"></i>
@@ -3732,67 +4430,87 @@
               <!-- SUB-TAB 1: 航班與住宿檔案夾          -->
               <!-- =================================== -->
               <template v-if="toolboxModal.tab === 'bookings'">
-                <!-- CENTRAL VOUCHER QUICK-OPEN FOLDER (本趟憑證快開夾 · 支援依旅伴篩選) -->
-                <section v-if="allTripVouchers.length > 0" class="bg-white rounded-2xl p-3.5 border border-emerald-200/80 shadow-sm space-y-2.5">
-                  <div class="flex items-center justify-between gap-2">
-                    <h4 class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                      <i class="fa-solid fa-folder-open text-emerald-600"></i>
-                      <span>本趟憑證 / 票券快開夾 ({{ filteredTripVouchers.length }})</span>
-                    </h4>
-                    <span class="text-[10px] text-emerald-600 font-semibold">點人名只看自己的票</span>
-                  </div>
+                <!-- CENTRAL VOUCHER QUICK-OPEN FOLDER (本趟憑證快開夾 · 預設收合不佔版面) -->
+                <section v-if="allTripVouchers.length > 0" class="bg-white rounded-2xl border border-emerald-200/85 shadow-sm overflow-hidden">
+                  <button
+                    type="button"
+                    @click="showVoucherFolder = !showVoucherFolder"
+                    class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition"
+                    :class="showVoucherFolder ? 'bg-emerald-50/80 border-b border-emerald-100' : 'hover:bg-emerald-50/40'"
+                  >
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-7 h-7 rounded-xl bg-emerald-100/90 text-emerald-700 flex items-center justify-center shrink-0">
+                        <i :class="showVoucherFolder ? 'fa-solid fa-folder-open' : 'fa-solid fa-folder'" class="text-xs"></i>
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                          <span>本趟憑證 / 票券快開夾</span>
+                          <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-600 text-white font-bold">{{ allTripVouchers.length }}</span>
+                        </div>
+                        <div class="text-[10px] text-emerald-700/80 truncate">
+                          {{ showVoucherFolder ? '點人名篩選只看自己的票券與訂位碼' : '已收合節省空間 · 點擊展開全部機票與票券' }}
+                        </div>
+                      </div>
+                    </div>
+                    <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-emerald-200/80 text-[10px] font-bold text-emerald-700 shrink-0">
+                      <span>{{ showVoucherFolder ? '收合' : '展開' }}</span>
+                      <i class="fa-solid fa-chevron-down text-[9px] transition-transform duration-200" :class="showVoucherFolder ? 'rotate-180' : ''"></i>
+                    </span>
+                  </button>
 
-                  <!-- Companion Filter Pills -->
-                  <div v-if="voucherFilterOwners.length > 1" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    <button
-                      type="button"
-                      @click="voucherFilterOwner = '全部'"
-                      :class="voucherFilterOwner === '全部' ? 'bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                      class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition active:scale-95"
-                    >
-                      全部
-                    </button>
-                    <button
-                      type="button"
-                      v-for="own in voucherFilterOwners"
-                      :key="'vf-' + own"
-                      @click="voucherFilterOwner = own"
-                      :class="voucherFilterOwner === own ? 'bg-emerald-700 text-white shadow-sm' : 'bg-emerald-50 text-emerald-800 border border-emerald-200/70 hover:bg-emerald-100'"
-                      class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition active:scale-95"
-                    >
-                      {{ own }}
-                    </button>
-                  </div>
-
-                  <div class="flex flex-wrap gap-1.5">
-                    <template v-for="v in filteredTripVouchers" :key="v.key">
-                      <a
-                        v-if="v.url"
-                        :href="v.url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-900 text-[11px] font-bold transition active:scale-95 max-w-full"
-                      >
-                        <i :class="v.icon" class="text-[10px] text-emerald-600 shrink-0"></i>
-                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-white text-emerald-700 shrink-0">{{ v.badge }}</span>
-                        <span v-if="v.owner && v.owner !== '共用'" class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-600 text-white shrink-0">{{ v.owner }}</span>
-                        <span class="truncate max-w-[155px]">{{ v.title }}</span>
-                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 shrink-0"></i>
-                      </a>
+                  <div v-if="showVoucherFolder" class="p-3.5 space-y-2.5 bg-white">
+                    <!-- Companion Filter Pills -->
+                    <div v-if="voucherFilterOwners.length > 1" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                       <button
-                        v-else-if="v.pnr"
                         type="button"
-                        @click="copyPlainText(v.pnr, `已複製「${v.owner || '共用'}」的訂位碼：${v.pnr}`)"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-[11px] font-bold transition active:scale-95 max-w-full"
+                        @click="voucherFilterOwner = '全部'"
+                        :class="voucherFilterOwner === '全部' ? 'bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                        class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition active:scale-95"
                       >
-                        <i :class="v.icon" class="text-[10px] text-amber-600 shrink-0"></i>
-                        <span class="text-[9px] px-1.5 py-0.2 rounded bg-white text-amber-700 shrink-0">{{ v.badge }}</span>
-                        <span v-if="v.owner && v.owner !== '共用'" class="text-[9px] px-1.5 py-0.2 rounded bg-amber-600 text-white shrink-0">{{ v.owner }}</span>
-                        <span class="truncate max-w-[115px]">{{ v.title }}</span>
-                        <span class="font-mono text-[10px] bg-white/90 px-1.5 py-0.2 rounded border border-amber-200/70 shrink-0">{{ v.pnr }}</span>
-                        <i class="fa-regular fa-copy text-[9px] opacity-70 shrink-0"></i>
+                        全部 ({{ allTripVouchers.length }})
                       </button>
-                    </template>
+                      <button
+                        type="button"
+                        v-for="own in voucherFilterOwners"
+                        :key="'vf-' + own"
+                        @click="voucherFilterOwner = own"
+                        :class="voucherFilterOwner === own ? 'bg-emerald-700 text-white shadow-sm' : 'bg-emerald-50 text-emerald-800 border border-emerald-200/70 hover:bg-emerald-100'"
+                        class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold transition active:scale-95"
+                      >
+                        {{ own }}
+                      </button>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                      <template v-for="v in filteredTripVouchers" :key="v.key">
+                        <a
+                          v-if="v.url"
+                          :href="v.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 text-emerald-900 text-[11px] font-bold transition active:scale-95 max-w-full"
+                        >
+                          <i :class="v.icon" class="text-[10px] text-emerald-600 shrink-0"></i>
+                          <span class="text-[9px] px-1.5 py-0.2 rounded bg-white text-emerald-700 shrink-0">{{ v.badge }}</span>
+                          <span v-if="v.owner && v.owner !== '共用'" class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-600 text-white shrink-0">{{ v.owner }}</span>
+                          <span class="truncate max-w-[155px]">{{ v.title }}</span>
+                          <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 shrink-0"></i>
+                        </a>
+                        <button
+                          v-else-if="v.pnr"
+                          type="button"
+                          @click="copyPlainText(v.pnr, `已複製「${v.owner || '共用'}」的訂位碼：${v.pnr}`)"
+                          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-[11px] font-bold transition active:scale-95 max-w-full"
+                        >
+                          <i :class="v.icon" class="text-[10px] text-amber-600 shrink-0"></i>
+                          <span class="text-[9px] px-1.5 py-0.2 rounded bg-white text-amber-700 shrink-0">{{ v.badge }}</span>
+                          <span v-if="v.owner && v.owner !== '共用'" class="text-[9px] px-1.5 py-0.2 rounded bg-amber-600 text-white shrink-0">{{ v.owner }}</span>
+                          <span class="truncate max-w-[115px]">{{ v.title }}</span>
+                          <span class="font-mono text-[10px] bg-white/90 px-1.5 py-0.2 rounded border border-amber-200/70 shrink-0">{{ v.pnr }}</span>
+                          <i class="fa-regular fa-copy text-[9px] opacity-70 shrink-0"></i>
+                        </button>
+                      </template>
+                    </div>
                   </div>
                 </section>
 
@@ -3804,6 +4522,7 @@
                       <span>航班資訊 ({{ activeFlights.length }})</span>
                     </h4>
                     <button
+                      v-if="!isReadOnlyMode"
                       type="button"
                       @click="openFlightForm()"
                       class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition active:scale-95"
@@ -3953,7 +4672,7 @@
                         <span v-if="fl.airline" class="text-[11px] font-semibold text-slate-500">{{ fl.airline }}</span>
                         <span v-if="fl.date" class="text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">{{ formatShortDate(fl.date) }}</span>
                       </div>
-                      <div class="flex items-center gap-1">
+                      <div v-if="!isReadOnlyMode" class="flex items-center gap-1">
                         <button type="button" @click="openFlightForm(fl)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center">
                           <i class="fa-solid fa-pen text-[10px]"></i>
                         </button>
@@ -4025,6 +4744,7 @@
                       <span>住宿與飯店卡 ({{ activeHotels.length }})</span>
                     </h4>
                     <button
+                      v-if="!isReadOnlyMode"
                       type="button"
                       @click="openHotelForm()"
                       class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition active:scale-95"
@@ -4102,7 +4822,7 @@
                           <span v-if="ht.checkOutDate">退房 {{ formatShortDate(ht.checkOutDate) }} {{ ht.checkOutTime || '11:00' }}</span>
                         </div>
                       </div>
-                      <div class="flex items-center gap-1 shrink-0">
+                      <div v-if="!isReadOnlyMode" class="flex items-center gap-1 shrink-0">
                         <button type="button" @click="openHotelForm(ht)" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center">
                           <i class="fa-solid fa-pen text-[10px]"></i>
                         </button>
@@ -4185,7 +4905,7 @@
                         已完成 <strong class="text-theme-primary">{{ packingStats.done }}</strong> / {{ packingStats.total }} 項（{{ packingStats.percent }}%）
                       </div>
                     </div>
-                    <div class="flex items-center gap-1.5">
+                    <div v-if="!isReadOnlyMode" class="flex items-center gap-1.5">
                       <button
                         type="button"
                         @click="importPackingTemplate"
@@ -4213,7 +4933,7 @@
                 </div>
 
                 <!-- Quick Add Packing Item -->
-                <form @submit.prevent="addPackingItem" class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-2">
+                <form v-if="!isReadOnlyMode" @submit.prevent="addPackingItem" class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-2">
                   <select v-model="packingForm.category" class="ios-select ios-select-compact bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-[12.5px] font-bold text-slate-700 sm:w-32 shrink-0">
                     <option v-for="cat in packingCategories" :key="'pk-opt-' + cat" :value="cat">{{ cat }}</option>
                   </select>
@@ -4233,7 +4953,7 @@
                 <!-- Grouped Checklist -->
                 <div v-if="activePackingList.length === 0" class="bg-white rounded-2xl p-6 border border-dashed border-slate-300 text-center space-y-2">
                   <p class="text-xs text-slate-400">打包清單目前是空的</p>
-                  <button type="button" @click="importPackingTemplate" class="btn-theme-primary px-4 py-2 rounded-xl text-xs font-bold active:scale-95 transition">
+                  <button v-if="!isReadOnlyMode" type="button" @click="importPackingTemplate" class="btn-theme-primary px-4 py-2 rounded-xl text-xs font-bold active:scale-95 transition">
                     一鍵匯入 14 項出國必備清單
                   </button>
                 </div>
@@ -4272,6 +4992,7 @@
                           </span>
                         </div>
                         <button
+                          v-if="!isReadOnlyMode"
                           type="button"
                           @click.stop="deletePackingItem(item.id)"
                           class="w-7 h-7 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 flex items-center justify-center shrink-0 transition"
@@ -4304,6 +5025,7 @@
                     </div>
                   </div>
                   <button
+                    v-if="!isReadOnlyMode"
                     type="button"
                     @click="openShoppingForm()"
                     class="px-3.5 py-2 rounded-xl bg-white/18 hover:bg-white/25 backdrop-blur-sm text-white text-xs font-bold transition active:scale-95 shrink-0 flex items-center gap-1.5"
@@ -4392,7 +5114,7 @@
                       </div>
                     </div>
 
-                    <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div v-if="!isReadOnlyMode" class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                       <button
                         type="button"
                         @click="transferShoppingToExpense(item)"
@@ -5625,6 +6347,147 @@
     </transition>
 
     <!-- ========================================== -->
+    <!-- BOTTOM SHEET: POCKET WISH LIST ADD / EDIT  -->
+    <!-- ========================================== -->
+    <transition name="sheet-fade">
+      <div
+        v-if="pocketModal.open && activeTrip"
+        @pointerdown="onBackdropPointerDown($event, 'pocket')"
+        @click="onBackdropClick($event, 'pocket')"
+        class="fixed sm:absolute inset-0 bg-slate-900/45 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center sm:p-6"
+      >
+        <transition name="sheet-slide" appear>
+          <div
+            @pointerdown.stop
+            @touchstart.stop
+            @click.stop
+            class="modal-sheet-scroll w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-7 sm:pb-6 shadow-2xl max-h-[90%] overflow-y-auto no-scrollbar"
+          >
+            <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-star text-amber-500"></i>
+                <span>{{ pocketModal.isEdit ? '編輯口袋景點' : '加入備選口袋清單' }}</span>
+              </h3>
+              <button @click="pocketModal.open = false" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <form @submit.prevent="savePocketItem" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">分類</label>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    v-for="cat in categories"
+                    :key="'pk-cat-' + cat"
+                    @click="pocketForm.category = cat"
+                    :style="pocketForm.category === cat ? { backgroundColor: activeTheme.primary, color: '#FFFFFF', borderColor: activeTheme.primary } : {}"
+                    :class="pocketForm.category === cat ? 'shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200'"
+                    class="px-3 py-1.5 rounded-xl border text-xs font-bold transition active:scale-95 flex items-center gap-1"
+                  >
+                    <i :class="categoryConfig[cat]?.icon" class="text-[10px]"></i>
+                    <span>{{ cat }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Pocket Place Name + Instant Candidate Search -->
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-600">地點名稱</label>
+                  <span class="text-[10px] text-slate-400">存檔自動定位，也會顯示於地圖</span>
+                </div>
+                <div class="flex gap-2">
+                  <input
+                    v-model="pocketForm.title"
+                    @keydown.enter="onPocketTitleEnter"
+                    type="text"
+                    autocomplete="off"
+                    required
+                    :placeholder="`輸入 ${activeTrip.destinationName} 餐廳、咖啡廳或雨備景點`"
+                    class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    @click="runPocketCandidateSearch"
+                    :disabled="!pocketForm.title || isSearchingPocketCandidates"
+                    class="shrink-0 px-3 py-2.5 rounded-xl text-xs font-bold border transition active:scale-95 disabled:opacity-50 flex items-center gap-1.5 bg-amber-50 text-amber-800 border-amber-200"
+                  >
+                    <i :class="isSearchingPocketCandidates ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-magnifying-glass-location'"></i>
+                    <span>{{ isSearchingPocketCandidates ? '搜尋中' : '查座標' }}</span>
+                  </button>
+                </div>
+
+                <!-- Candidate Results -->
+                <div v-if="pocketCandidates.length > 0" class="mt-2 rounded-2xl border border-slate-200/90 bg-slate-50/90 overflow-hidden">
+                  <div class="px-3 py-1.5 bg-slate-100/90 border-b border-slate-200/70 flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-600">找到 {{ pocketCandidates.length }} 筆候選地點（點選鎖定）</span>
+                    <button type="button" @click="pocketCandidates = []" class="text-[10px] text-slate-400 font-semibold">關閉</button>
+                  </div>
+                  <div class="divide-y divide-slate-200/60 max-h-40 overflow-y-auto no-scrollbar">
+                    <button
+                      type="button"
+                      v-for="cand in pocketCandidates"
+                      :key="'pkc-' + cand.id"
+                      @click="selectPocketCandidate(cand)"
+                      class="w-full px-3 py-2 text-left hover:bg-white transition flex items-center justify-between gap-2"
+                    >
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-slate-800 truncate">{{ cand.name }} <span class="text-[9px] text-emerald-700 font-semibold">· {{ cand.distText }}</span></div>
+                        <div v-if="cand.address" class="text-[10px] text-slate-400 truncate">{{ cand.address }}</div>
+                      </div>
+                      <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">選用</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">備註（選填）</label>
+                <textarea v-model="pocketForm.note" rows="2" placeholder="公休日、必點餐點、雨備推薦原因..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none resize-none"></textarea>
+              </div>
+
+              <!-- Optional Custom Photo URL -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">自訂縮圖網址（選填・留空自動配對實景）</label>
+                <input v-model="pocketForm.photoUrl" type="url" placeholder="https://..." class="w-full h-[38px] bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 focus:outline-none focus:bg-white" />
+              </div>
+
+              <!-- Quick Google Maps URL / Coordinates -->
+              <div class="rounded-2xl border border-slate-200/90 bg-[#FAF9F6] p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">地圖座標（選填・支援貼 Google Maps 網址）</span>
+                  <button v-if="pocketForm.lat !== null || pocketForm.lng !== null" type="button" @click="pocketForm.lat = null; pocketForm.lng = null" class="text-[10px] font-semibold text-rose-500">清空</button>
+                </div>
+                <div class="flex gap-1.5">
+                  <input
+                    v-model="pocketMapsPaste"
+                    type="text"
+                    placeholder="貼上 Google Maps 網址或經緯度..."
+                    class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] focus:outline-none"
+                  />
+                  <button type="button" @click="applyPocketMapsPaste" :disabled="!pocketMapsPaste" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold disabled:opacity-40">解析</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input v-model.number="pocketForm.lat" type="number" step="any" placeholder="緯度 Lat" class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-mono focus:outline-none" />
+                  <input v-model.number="pocketForm.lng" type="number" step="any" placeholder="經度 Lng" class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] font-mono focus:outline-none" />
+                </div>
+              </div>
+
+              <button type="submit" :disabled="isSavingPocket" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2 disabled:opacity-60">
+                <i v-if="isSavingPocket" class="fa-solid fa-spinner fa-spin"></i>
+                <i v-else class="fa-solid fa-star"></i>
+                <span>{{ isSavingPocket ? '正在定位與儲存...' : (pocketModal.isEdit ? '儲存口袋變更' : '收藏到口袋並標記地圖') }}</span>
+              </button>
+            </form>
+          </div>
+        </transition>
+      </div>
+    </transition>
+
+    <!-- ========================================== -->
     <!-- CUSTOM CONFIRMATION MODAL (No alert/confirm)-->
     <!-- ========================================== -->
     <transition name="sheet-fade">
@@ -6693,14 +7556,26 @@
           { id: 'sh-tk-1', title: 'NewYork Perfect Cheese 起司奶油脆餅', store: '東京車站 / 羽田機場', qty: 2, price: 2160, currency: 'JPY', note: '伴手禮必買', bought: false, syncedToExpense: false },
           { id: 'sh-tk-2', title: '合利他命 EX PLUS 270錠', store: '大國藥妝 / 松本清', qty: 1, price: 5480, currency: 'JPY', note: '自用（可免稅）', bought: false, syncedToExpense: false }
         ],
+        pocketList: [
+          { id: 'pck-tk-1', category: '景點', title: '明治神宮 Meiji Jingu', note: '森林步道超療癒，順路逛原宿表參道', lat: 35.6764, lng: 139.6993, photoUrl: '', createdAt: Date.now() },
+          { id: 'pck-tk-2', category: '美食', title: '築地場外市場 Tsukiji', note: '早起吃海鮮丼與玉子燒備選', lat: 35.6655, lng: 139.7707, photoUrl: '', createdAt: Date.now() }
+        ],
+        exchangeRecords: [
+          { id: 'fx-tk-1', date: '2026-12-10', twdAmount: 10000, foreignAmount: 46800, rate: 10000 / 46800, note: '外幣 ATM 提領範例' }
+        ],
         updatedAt: Date.now()
       };
     };
 
     createApp({
       setup() {
-        // Default to Bottom-Left 'home' tab on launch as requested!
-        const activeTab = ref('home');
+        const launchParams = new URLSearchParams(window.location.search);
+        const isReadOnlyMode = ref(
+          ['view', 'readonly', 'read'].includes((launchParams.get('mode') || '').trim().toLowerCase()) ||
+          launchParams.get('readonly') === '1'
+        );
+        // Default to Itinerary tab when opening a Read-Only share link, otherwise Bottom-Left 'home' tab!
+        const activeTab = ref(isReadOnlyMode.value ? 'itinerary' : 'home');
         const trips = ref([buildStarterTokyoTrip()]);
         const activeTripId = ref('trip-tokyo-starter');
         const selectedDay = ref(1);
@@ -7545,6 +8420,8 @@
               hotels: [],
               packingList: [],
               shoppingList: [],
+              pocketList: [],
+              exchangeRecords: [],
               archived: false,
               budgetAmount: null,
               budgetCurrency: 'TWD',
@@ -7784,6 +8661,8 @@
             bought: tripDuplicateForm.value.resetChecklists ? false : Boolean(sh.bought),
             syncedToExpense: tripDuplicateForm.value.clearExpenses ? false : Boolean(sh.syncedToExpense)
           }));
+          cloned.pocketList = (cloned.pocketList || []).map((pk, idx) => ({ ...pk, id: `pck-cp-${stamp}-${idx}` }));
+          cloned.exchangeRecords = tripDuplicateForm.value.clearExpenses ? [] : (cloned.exchangeRecords || []).map((fx, idx) => ({ ...fx, id: `fx-cp-${stamp}-${idx}` }));
 
           trips.value.unshift(cloned);
           activeTripId.value = cloned.id;
@@ -7931,7 +8810,7 @@
         const getTripsColRef = (roomId) => collection(db, 'artifacts', appId, 'public', 'data', `global_trips_${roomId}`);
 
         const persistTripToCloud = async (tripObj, targetRoomId = currentRoomId.value) => {
-          if (!currentUser.value || !db || !tripObj) return;
+          if (isReadOnlyMode.value || !currentUser.value || !db || !tripObj) return;
           try {
             await setDoc(
               doc(db, 'artifacts', appId, 'public', 'data', `global_trips_${targetRoomId}`, tripObj.id),
@@ -7943,6 +8822,7 @@
         };
 
         const persistActiveTrip = async () => {
+          if (isReadOnlyMode.value) return;
           if (activeTrip.value) {
             await persistTripToCloud(activeTrip.value);
           }
@@ -7960,6 +8840,10 @@
               if (subSeq !== roomSubSeq || roomId !== currentRoomId.value) return;
 
               if (snapshot.empty) {
+                if (isReadOnlyMode.value) {
+                  syncStatus.value = 'connected';
+                  return;
+                }
                 const roomLocal = loadCachedTripsForRoom(roomId);
                 const seedTrips = roomLocal || [buildStarterTokyoTrip()];
                 for (const trip of seedTrips) {
@@ -8066,7 +8950,17 @@
         const copyShareLink = () => {
           const url = new URL(window.location.href);
           url.searchParams.set('room', currentRoomId.value);
-          copyPlainText(url.toString(), '已複製公版共同編輯連結！');
+          url.searchParams.delete('mode');
+          url.searchParams.delete('readonly');
+          copyPlainText(url.toString(), '已複製共同編輯連結（同行旅伴可即時協作）！');
+        };
+
+        const copyReadOnlyShareLink = () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', currentRoomId.value);
+          url.searchParams.set('mode', 'view');
+          url.searchParams.delete('readonly');
+          copyPlainText(url.toString(), '已複製唯讀檢視連結（親友僅可瀏覽，防誤改行程）！');
         };
 
         // ==========================================
@@ -8264,7 +9158,7 @@
         });
 
         const itineraryModal = ref({ open: false, isEdit: false, editId: null, originalDay: 1 });
-        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', bookingStatus: '無', voucherUrl: '', tickets: [], title: '', note: '', lat: null, lng: null });
+        const itineraryForm = ref({ day: 1, time: '10:00', category: '景點', bookingStatus: '無', voucherUrl: '', tickets: [], photoUrl: '', title: '', note: '', lat: null, lng: null });
         const isGeocoding = ref(false);
 
         // Precision Location Picker & Dual-Engine Search State
@@ -8341,6 +9235,11 @@
               return;
             }
             assistantModal.value.open = false;
+            return;
+          }
+          if (modalKey === 'pocket') {
+            if ((pocketForm.value.title || '').trim()) return;
+            pocketModal.value.open = false;
             return;
           }
           if (modalKey === 'tripEdit') { tripEditModal.value.open = false; return; }
@@ -8488,7 +9387,7 @@
               pnr: t.pnr || '',
               url: t.url || ''
             }));
-            itineraryForm.value = { bookingStatus: '無', voucherUrl: '', ...item, tickets: initTickets };
+            itineraryForm.value = { bookingStatus: '無', voucherUrl: '', photoUrl: '', ...item, tickets: initTickets };
             coordVerifiedLabel.value = hasCoordinatePair(item.lat, item.lng) ? '已儲存座標' : '';
           } else {
             const targetDay = presetDay ?? selectedDay.value;
@@ -8500,6 +9399,7 @@
               bookingStatus: '無',
               voucherUrl: '',
               tickets: [],
+              photoUrl: '',
               title: '',
               note: '',
               lat: null,
@@ -8913,6 +9813,7 @@
             note: (itineraryForm.value.note || '').trim(),
             tickets: cleanTickets,
             voucherUrl: primaryVoucher,
+            photoUrl: sanitizeExternalUrl(itineraryForm.value.photoUrl),
             day: targetDay,
             lat,
             lng
@@ -9065,11 +9966,20 @@
         const currentMapStyleLabel = computed(() => tileLayersConfig[mapStyleKey.value]?.label || '英文地圖');
         const currentMapStyleShort = computed(() => tileLayersConfig[mapStyleKey.value]?.short || '英文');
 
+        const mapRichMarkers = ref(true);
+        const showPocketOnMap = ref(true);
+
         const mapItems = computed(() => {
           if (!activeTrip.value) return [];
           return (activeTrip.value.itinerary || [])
             .filter(i => i.day === selectedDay.value && hasCoordinatePair(i.lat, i.lng))
-            .sort((a, b) => a.time.localeCompare(b.time));
+            .sort(compareItineraryOrder);
+        });
+
+        const pocketMapItems = computed(() => {
+          if (!activeTrip.value) return [];
+          return (activeTrip.value.pocketList || [])
+            .filter(i => hasCoordinatePair(i.lat, i.lng));
         });
 
         const calcDistanceMeters = (lat1, lng1, lat2, lng2) => {
@@ -9145,6 +10055,10 @@
 
         const buildPopupHtml = (item, index) => {
           const themeColor = activeTheme.value.primary;
+          const thumbUrl = getSpotThumbUrl(item);
+          const thumbBanner = thumbUrl
+            ? `<div style="width:100%;height:96px;border-radius:10px;overflow:hidden;margin-bottom:8px;background:#F1F5F9;"><img src="${escapeHtml(thumbUrl)}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+            : '';
           const dist = getDistanceText(item);
           const distBadge = dist
             ? `<div style="margin-top:4px;font-size:11px;color:#2563EB;font-weight:600;"><i class="fa-solid fa-person-walking"></i> 距離約 ${dist}</div>`
@@ -9153,7 +10067,8 @@
             ? `<div style="margin-top:4px;font-size:11px;color:#64748B;line-height:1.4;">${escapeHtml(item.note)}</div>`
             : '';
           return `
-            <div style="font-family:'Inter','Noto Sans TC',sans-serif;">
+            <div style="font-family:'Inter','Noto Sans TC',sans-serif;max-width:225px;">
+              ${thumbBanner}
               <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
                 <span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:9999px;background:${themeColor};color:#fff;font-size:11px;font-weight:700;">${index + 1}</span>
                 <span style="font-size:11px;font-weight:700;color:${themeColor};">${escapeHtml(item.time)}</span>
@@ -9166,6 +10081,43 @@
                  style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:6px 10px;border-radius:10px;background:${themeColor};color:#ffffff;font-size:11px;font-weight:600;text-decoration:none;">
                 <i class="fa-solid fa-diamond-turn-right"></i> Google Maps 導航
               </a>
+            </div>
+          `;
+        };
+
+        const buildPocketPopupHtml = (pk) => {
+          const themeColor = activeTheme.value.primary;
+          const thumbUrl = getSpotThumbUrl(pk);
+          const thumbBanner = thumbUrl
+            ? `<div style="width:100%;height:92px;border-radius:10px;overflow:hidden;margin-bottom:8px;background:#FEF3C7;"><img src="${escapeHtml(thumbUrl)}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+            : '';
+          const dist = getDistanceText(pk);
+          const distBadge = dist
+            ? `<div style="margin-top:4px;font-size:11px;color:#2563EB;font-weight:600;"><i class="fa-solid fa-person-walking"></i> 距離約 ${dist}</div>`
+            : '';
+          const noteHtml = pk.note
+            ? `<div style="margin-top:4px;font-size:11px;color:#64748B;line-height:1.4;">${escapeHtml(pk.note)}</div>`
+            : '';
+          return `
+            <div style="font-family:'Inter','Noto Sans TC',sans-serif;max-width:225px;">
+              ${thumbBanner}
+              <div style="display:flex;align-items:center;gap:5px;margin-bottom:4px;">
+                <span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:9999px;background:#FEF3C7;color:#B45309;font-size:10px;font-weight:700;"><i class="fa-solid fa-star" style="font-size:9px;"></i> 備選口袋</span>
+                <span style="font-size:10px;font-weight:600;color:#64748B;background:#F1F5F9;padding:2px 6px;border-radius:6px;">${escapeHtml(pk.category)}</span>
+              </div>
+              <div style="font-size:13px;font-weight:700;color:#0F172A;line-height:1.3;">${escapeHtml(pk.title)}</div>
+              ${noteHtml}
+              ${distBadge}
+              <div style="display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                ${isReadOnlyMode.value ? '' : `<button type="button" class="pocket-schedule-btn" data-pocket-id="${escapeHtml(pk.id)}"
+                   style="display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:10px;background:${themeColor};color:#ffffff;font-size:11px;font-weight:700;border:none;cursor:pointer;">
+                  <i class="fa-solid fa-calendar-plus"></i> 排入 Day ${selectedDay.value}
+                </button>`}
+                <a href="${escapeHtml(getGoogleMapsUrl(pk))}" target="_blank" rel="noopener noreferrer"
+                   style="display:inline-flex;align-items:center;gap:4px;padding:6px 9px;border-radius:10px;background:#F1F5F9;color:#334155;font-size:11px;font-weight:600;text-decoration:none;">
+                  <i class="fa-solid fa-location-arrow"></i> 導航
+                </a>
+              </div>
             </div>
           `;
         };
@@ -9230,6 +10182,8 @@
             const items = mapItems.value;
             const latLngs = [];
 
+            const useRich = mapRichMarkers.value;
+
             items.forEach((item, index) => {
               const lat = Number(item.lat);
               const lng = Number(item.lng);
@@ -9237,16 +10191,39 @@
               latLngs.push([lat, lng]);
               const isSelected = selectedMapItemId.value === item.id;
               const pinColor = categoryConfig[item.category]?.dot || activeTheme.value.primary;
+              const catIcon = categoryConfig[item.category]?.icon || 'fa-solid fa-location-dot';
+              const thumbUrl = useRich ? getSpotThumbUrl(item) : '';
 
-              const icon = L.divIcon({
-                className: 'custom-pin-wrapper',
-                html: `<div class="custom-map-pin ${isSelected ? 'active-pin' : ''}" style="background-color:${pinColor};"><span>${index + 1}</span></div>`,
-                iconSize: [34, 34],
-                iconAnchor: [17, 34],
-                popupAnchor: [0, -34]
-              });
+              let icon;
+              if (useRich) {
+                const circleInner = thumbUrl
+                  ? `<img src="${escapeHtml(thumbUrl)}" referrerpolicy="no-referrer" alt="" />`
+                  : `<i class="${catIcon}" style="color:${pinColor};font-size:17px;"></i>`;
+                const shortLabel = escapeHtml(item.title || '');
+                icon = L.divIcon({
+                  className: 'rich-pin-wrapper',
+                  html: `
+                    <div class="rich-map-anchor ${isSelected ? 'is-active' : ''}" style="--pin-ring:${pinColor};">
+                      <div class="rich-map-circle">${circleInner}</div>
+                      <span class="rich-map-num" style="background-color:${pinColor};">${index + 1}</span>
+                      <span class="rich-map-label">${shortLabel}</span>
+                    </div>
+                  `,
+                  iconSize: [44, 44],
+                  iconAnchor: [22, 22],
+                  popupAnchor: [0, -24]
+                });
+              } else {
+                icon = L.divIcon({
+                  className: 'custom-pin-wrapper',
+                  html: `<div class="custom-map-pin ${isSelected ? 'active-pin' : ''}" style="background-color:${pinColor};"><span>${index + 1}</span></div>`,
+                  iconSize: [34, 34],
+                  iconAnchor: [17, 34],
+                  popupAnchor: [0, -34]
+                });
+              }
 
-              const marker = L.marker([lat, lng], { icon, zIndexOffset: isSelected ? 600 : 100 + index })
+              const marker = L.marker([lat, lng], { icon, zIndexOffset: isSelected ? 650 : 200 + index })
                 .bindPopup(buildPopupHtml(item, index))
                 .addTo(markers);
 
@@ -9260,6 +10237,63 @@
               });
               markerMap.set(item.id, marker);
             });
+
+            // Also render Pocket Wish List items on the map (distinct warm amber circular photo / star pin)
+            if (showPocketOnMap.value) {
+              pocketMapItems.value.forEach((pk, pIdx) => {
+                const lat = Number(pk.lat);
+                const lng = Number(pk.lng);
+                if (isNaN(lat) || isNaN(lng)) return;
+                const thumbUrl = useRich ? getSpotThumbUrl(pk) : '';
+                const catIcon = categoryConfig[pk.category]?.icon || 'fa-solid fa-star';
+
+                let pkIcon;
+                if (useRich) {
+                  const circleInner = thumbUrl
+                    ? `<img src="${escapeHtml(thumbUrl)}" referrerpolicy="no-referrer" alt="" />`
+                    : `<i class="${catIcon}" style="color:#D97706;font-size:15px;"></i>`;
+                  pkIcon = L.divIcon({
+                    className: 'rich-pin-wrapper',
+                    html: `
+                      <div class="rich-map-anchor is-pocket">
+                        <div class="rich-map-circle">${circleInner}</div>
+                        <span class="rich-map-num"><i class="fa-solid fa-star"></i></span>
+                        <span class="rich-map-label">${escapeHtml(pk.title || '')}</span>
+                      </div>
+                    `,
+                    iconSize: [38, 38],
+                    iconAnchor: [19, 19],
+                    popupAnchor: [0, -21]
+                  });
+                } else {
+                  pkIcon = L.divIcon({
+                    className: 'custom-pin-wrapper',
+                    html: `<div class="custom-pocket-pin"><i class="fa-solid fa-star"></i></div>`,
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14],
+                    popupAnchor: [0, -16]
+                  });
+                }
+
+                const pkMarker = L.marker([lat, lng], { icon: pkIcon, zIndexOffset: 60 + pIdx })
+                  .bindPopup(buildPocketPopupHtml(pk))
+                  .addTo(markers);
+
+                pkMarker.on('popupopen', (ev) => {
+                  const el = ev.popup.getElement();
+                  const btn = el?.querySelector('.pocket-schedule-btn');
+                  if (btn) {
+                    btn.onclick = (clickEv) => {
+                      clickEv.preventDefault();
+                      clickEv.stopPropagation();
+                      map.closePopup();
+                      schedulePocketItem(pk);
+                    };
+                  }
+                });
+                markerMap.set('pocket:' + pk.id, pkMarker);
+              });
+            }
 
             if (latLngs.length > 1) {
               L.polyline(latLngs, {
@@ -9316,11 +10350,11 @@
             return true;
           };
 
-          const focusItem = (item) => {
+          const focusItem = (item, mapKey = null) => {
             if (!map || !hasCoordinatePair(item.lat, item.lng)) return;
             renderMarkers(false);
             map.flyTo([item.lat, item.lng], 15, { duration: 0.7 });
-            const marker = markerMap.get(item.id);
+            const marker = markerMap.get(mapKey || item.id);
             if (marker) setTimeout(() => marker.openPopup(), 280);
           };
 
@@ -9485,10 +10519,28 @@
           });
         });
 
+        const toggleMapRichMarkers = () => {
+          mapRichMarkers.value = !mapRichMarkers.value;
+          [mainMapCtrl, splitMapCtrl].forEach(ctrl => ctrl.renderMarkers(false));
+          showToast(mapRichMarkers.value ? '已切換為圓形縮圖＋常駐地名模式' : '已切換為精簡編號圖釘模式', 'fa-regular fa-image');
+        };
+
+        const togglePocketOnMap = () => {
+          showPocketOnMap.value = !showPocketOnMap.value;
+          [mainMapCtrl, splitMapCtrl].forEach(ctrl => ctrl.renderMarkers(false));
+          showToast(showPocketOnMap.value ? '已在地圖顯示備選口袋景點' : '已暫時隱藏口袋景點標記', 'fa-solid fa-star');
+        };
+
         watch([selectedDay, activeTripId, () => activeTrip.value?.itinerary], () => {
           selectedMapItemId.value = null;
           nextTick(() => {
             setTimeout(() => ensureActiveMapsSynced(true), 80);
+          });
+        }, { deep: true });
+
+        watch(() => activeTrip.value?.pocketList, () => {
+          nextTick(() => {
+            [mainMapCtrl, splitMapCtrl].forEach(ctrl => ctrl.renderMarkers(false));
           });
         }, { deep: true });
 
@@ -10087,6 +11139,8 @@
           if (!Array.isArray(trip.hotels)) trip.hotels = [];
           if (!Array.isArray(trip.packingList)) trip.packingList = [];
           if (!Array.isArray(trip.shoppingList)) trip.shoppingList = [];
+          if (!Array.isArray(trip.pocketList)) trip.pocketList = [];
+          if (!Array.isArray(trip.exchangeRecords)) trip.exchangeRecords = [];
         };
 
         const activeFlights = computed(() => activeTrip.value?.flights || []);
@@ -10333,7 +11387,7 @@
         };
 
         const togglePackingItem = async (id) => {
-          if (!activeTrip.value) return;
+          if (isReadOnlyMode.value || !activeTrip.value) return;
           ensureTripToolkitArrays(activeTrip.value);
           const target = activeTrip.value.packingList.find(i => i.id === id);
           if (!target) return;
@@ -10471,7 +11525,7 @@
         };
 
         const toggleShoppingBought = async (id) => {
-          if (!activeTrip.value) return;
+          if (isReadOnlyMode.value || !activeTrip.value) return;
           ensureTripToolkitArrays(activeTrip.value);
           const target = activeTrip.value.shoppingList.find(s => s.id === id);
           if (!target) return;
@@ -10719,7 +11773,7 @@
             : (activeTrip.value ? [activeTrip.value] : []);
           return {
             app: 'global-trip-planner',
-            schemaVersion: 14,
+            schemaVersion: 16,
             exportedAt: new Date().toISOString(),
             roomId: currentRoomId.value,
             scope,
@@ -10827,6 +11881,8 @@
             hotels: Array.isArray(raw.hotels) ? raw.hotels : [],
             packingList: Array.isArray(raw.packingList) ? raw.packingList : [],
             shoppingList: Array.isArray(raw.shoppingList) ? raw.shoppingList : [],
+            pocketList: Array.isArray(raw.pocketList) ? raw.pocketList : [],
+            exchangeRecords: Array.isArray(raw.exchangeRecords) ? raw.exchangeRecords : [],
             archived: Boolean(raw.archived),
             budgetAmount: Number.isFinite(Number(raw.budgetAmount)) && Number(raw.budgetAmount) > 0 ? Number(raw.budgetAmount) : null,
             budgetCurrency: raw.budgetCurrency || 'TWD',
@@ -11115,6 +12171,7 @@
           }
         };
 
+        const showVoucherFolder = ref(false);
         const voucherFilterOwner = ref('全部');
 
         const allTripVouchers = computed(() => {
@@ -11178,6 +12235,7 @@
 
         watch(activeTripId, () => {
           voucherFilterOwner.value = '全部';
+          showVoucherFolder.value = false;
         });
 
         // ==========================================
@@ -11217,7 +12275,7 @@
 
         const initTimelineSortable = () => {
           destroyTimelineSortable();
-          if (activeTab.value !== 'itinerary' || typeof window.Sortable === 'undefined') return;
+          if (isReadOnlyMode.value || activeTab.value !== 'itinerary' || typeof window.Sortable === 'undefined') return;
           nextTick(() => {
             const el = timelineListRef.value;
             if (!el || currentDayItems.value.length < 2) return;
@@ -11797,11 +12855,556 @@
           }
         };
 
+        // ==========================================
+        // SPOT THUMBNAIL AUTO-FETCH ENGINE (免費自動抓景點實景縮圖 · 14天快取)
+        // ==========================================
+        const SPOT_THUMB_CACHE_KEY = 'global-trip-spot-thumbs:v1';
+        const spotThumbCache = ref({});
+        const failedSpotThumbUrls = ref(new Set());
+        const spotThumbQueue = [];
+        const spotThumbPending = new Set();
+        let spotThumbActiveCount = 0;
+        let mapThumbRefreshTimer = null;
+
+        try {
+          const savedThumbs = JSON.parse(localStorage.getItem(SPOT_THUMB_CACHE_KEY) || '{}');
+          const nowTs = Date.now();
+          const valid = {};
+          Object.entries(savedThumbs).forEach(([k, v]) => {
+            if (v && typeof v.url === 'string' && (nowTs - (v.ts || 0)) < 14 * 86400000) {
+              valid[k] = v;
+            }
+          });
+          spotThumbCache.value = valid;
+        } catch {}
+
+        const saveSpotThumbCache = () => {
+          try {
+            const entries = Object.entries(spotThumbCache.value).slice(-220);
+            localStorage.setItem(SPOT_THUMB_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+          } catch {}
+        };
+
+        const scheduleMapMarkersThumbRefresh = () => {
+          if (mapThumbRefreshTimer) clearTimeout(mapThumbRefreshTimer);
+          mapThumbRefreshTimer = setTimeout(() => {
+            getVisibleMapControllers().forEach(ctrl => ctrl.renderMarkers(false));
+          }, 420);
+        };
+
+        const cleanSpotTitleForWiki = (raw) => {
+          let s = String(raw || '').trim();
+          s = s.replace(/[（(【\[][^）)\]】]*[）)\]】]/g, ' ');
+          s = s.replace(/(?:日落高空夜景|高空夜景|夜景|散步|漫步|散策|巡禮|打卡|拍照|看夕陽|逛街|購物|換匯|必買|美食|老店|早午餐|早餐|午餐|晚餐|宵夜|下午茶|咖啡散策|單車漫遊|市中心漫步探索|選品與藝廊散策|選品街區|選物街區|備選)/g, ' ');
+          s = s.replace(/[\/\\|｜·•—–\-_,，、]+/g, ' ').replace(/\s+/g, ' ').trim();
+          return s || String(raw || '').trim();
+        };
+
+        const isValidSpotThumb = (url, width, height, title = '') => {
+          if (!url || typeof url !== 'string') return false;
+          const low = `${url} ${title}`.toLowerCase();
+          if (/\.(svg|gif|webm|ogv|pdf|tif|tiff)(\?|$)/i.test(url)) return false;
+          if (/(?:flag_of|coat_of_arms|locator_map|_map\.|location_map|emblem|seal_of|logo|icon|diagram|chart|signature|blank|stub|map_of|district_map|railway_map|metro_map|plan_de|disambig)/i.test(low)) {
+            return false;
+          }
+          const w = Number(width) || 0;
+          const h = Number(height) || 0;
+          if (w < 120 || h < 90) return false;
+          const ratio = w / h;
+          return ratio >= 0.5 && ratio <= 2.6;
+        };
+
+        const hasMeaningfulTitleOverlap = (queryStr, articleTitle) => {
+          const q = String(queryStr || '').toLowerCase();
+          const a = String(articleTitle || '').toLowerCase();
+          if (!q || !a) return false;
+          if (a.includes(q) || q.includes(a)) return true;
+          const enTokens = (q.match(/[a-z]{3,}/g) || []).filter(t => !['the', 'and', 'for', 'with', 'park', 'road', 'street', 'hotel', 'cafe', 'coffee', 'market', 'temple', 'station'].includes(t));
+          if (enTokens.some(t => a.includes(t))) return true;
+          const cjkChunks = q.match(/[\u4e00-\u9fff]{2,}/g) || [];
+          for (const chunk of cjkChunks) {
+            if (a.includes(chunk)) return true;
+            for (let i = 0; i <= chunk.length - 2; i++) {
+              const bi = chunk.slice(i, i + 2);
+              if (a.includes(bi)) return true;
+            }
+          }
+          return false;
+        };
+
+        const fetchWikiSpotSearchThumb = async (queryText, lang = 'en') => {
+          if (!queryText) return '';
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          try {
+            const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(queryText)}&prop=pageimages&piprop=thumbnail&pithumbsize=400&gsrlimit=4&origin=*&format=json`;
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) return '';
+            const data = await res.json();
+            const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            for (const p of pages) {
+              const thumb = p?.thumbnail;
+              if (!thumb?.source) continue;
+              if (!isValidSpotThumb(thumb.source, thumb.width, thumb.height, p.title || '')) continue;
+              if (hasMeaningfulTitleOverlap(queryText, p.title || '')) {
+                return thumb.source;
+              }
+            }
+            return '';
+          } catch {
+            return '';
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+
+        const fetchWikiSpotGeoThumb = async (lat, lng, item, lang = 'en') => {
+          if (!hasCoordinatePair(lat, lng)) return '';
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          try {
+            const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}|${lng}&ggsradius=250&ggslimit=4&prop=pageimages|coordinates&piprop=thumbnail&pithumbsize=400&origin=*&format=json`;
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) return '';
+            const data = await res.json();
+            const pages = Object.values(data?.query?.pages || {});
+            const cleanQ = cleanSpotTitleForWiki(item.title || '');
+            const isFood = item.category === '美食';
+            const scored = [];
+            pages.forEach(p => {
+              const thumb = p?.thumbnail;
+              if (!thumb?.source) return;
+              if (!isValidSpotThumb(thumb.source, thumb.width, thumb.height, p.title || '')) return;
+              const pCoord = p?.coordinates?.[0];
+              const dist = pCoord ? calcDistanceMeters(Number(lat), Number(lng), Number(pCoord.lat), Number(pCoord.lon)) : 200;
+              const overlap = hasMeaningfulTitleOverlap(cleanQ, p.title || '');
+              // For food venues, require title match so a small noodle shop doesn't borrow a nearby temple's photo
+              if (isFood && !overlap) return;
+              if (!overlap && dist > 130) return;
+              scored.push({ url: thumb.source, score: (overlap ? 1000 : 0) - dist });
+            });
+            scored.sort((a, b) => b.score - a.score);
+            return scored[0]?.url || '';
+          } catch {
+            return '';
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+
+        const getSpotThumbCacheKey = (item) => {
+          const clean = cleanSpotTitleForWiki(item?.title || '').toLowerCase();
+          const cc = activeTrip.value?.countryCode || 'GL';
+          const coordPart = hasCoordinatePair(item?.lat, item?.lng)
+            ? `${Number(item.lat).toFixed(3)},${Number(item.lng).toFixed(3)}`
+            : 'nocoord';
+          return `${cc}:${clean}:${coordPart}`;
+        };
+
+        const processSpotThumbQueue = async () => {
+          if (spotThumbActiveCount >= 2 || spotThumbQueue.length === 0) return;
+          const job = spotThumbQueue.shift();
+          if (!job) return;
+          spotThumbActiveCount++;
+          try {
+            const { key, item } = job;
+            const clean = cleanSpotTitleForWiki(item.title || '');
+            const enToken = (clean.match(/[A-Za-z][A-Za-z0-9\s.'-]{2,}/)?.[0] || '').trim();
+            const cjkToken = (clean.match(/[\u4e00-\u9fff]{2,}/)?.[0] || '').trim();
+            let foundUrl = '';
+
+            // Step 1: Title-based Wikipedia pageimage search
+            if (enToken) {
+              foundUrl = await fetchWikiSpotSearchThumb(enToken, 'en');
+            }
+            if (!foundUrl && cjkToken) {
+              foundUrl = await fetchWikiSpotSearchThumb(cjkToken, 'zh');
+            }
+            if (!foundUrl && clean && clean !== enToken && clean !== cjkToken) {
+              foundUrl = await fetchWikiSpotSearchThumb(clean, 'en');
+            }
+
+            // Step 2: Coordinate-based GeoSearch fallback within 250m
+            if (!foundUrl && hasCoordinatePair(item.lat, item.lng)) {
+              foundUrl = await fetchWikiSpotGeoThumb(item.lat, item.lng, item, 'en');
+              if (!foundUrl && cjkToken) {
+                foundUrl = await fetchWikiSpotGeoThumb(item.lat, item.lng, item, 'zh');
+              }
+            }
+
+            spotThumbCache.value = {
+              ...spotThumbCache.value,
+              [key]: { url: foundUrl || '', ts: Date.now() }
+            };
+            saveSpotThumbCache();
+            if (foundUrl) {
+              scheduleMapMarkersThumbRefresh();
+            }
+          } finally {
+            spotThumbPending.delete(job.key);
+            spotThumbActiveCount--;
+            processSpotThumbQueue();
+          }
+        };
+
+        const queueSpotThumbFetch = (item) => {
+          if (!item?.title) return;
+          const key = getSpotThumbCacheKey(item);
+          if (Object.prototype.hasOwnProperty.call(spotThumbCache.value, key) || spotThumbPending.has(key)) return;
+          spotThumbPending.add(key);
+          spotThumbQueue.push({ key, item: { title: item.title, category: item.category, lat: item.lat, lng: item.lng } });
+          processSpotThumbQueue();
+        };
+
+        const getSpotThumbUrl = (item) => {
+          if (!item) return '';
+          const custom = sanitizeExternalUrl(item.photoUrl);
+          if (custom && !failedSpotThumbUrls.value.has(custom)) return custom;
+          const key = getSpotThumbCacheKey(item);
+          const entry = spotThumbCache.value[key];
+          if (entry !== undefined) {
+            return (entry.url && !failedSpotThumbUrls.value.has(entry.url)) ? entry.url : '';
+          }
+          queueSpotThumbFetch(item);
+          return '';
+        };
+
+        const onSpotThumbError = (item) => {
+          const url = getSpotThumbUrl(item);
+          if (!url) return;
+          const nextSet = new Set(failedSpotThumbUrls.value);
+          nextSet.add(url);
+          failedSpotThumbUrls.value = nextSet;
+        };
+
+        // ==========================================
+        // POCKET WISH LIST ENGINE (備選口袋清單 · 雙向連動行程與地圖)
+        // ==========================================
+        const showPocketDrawer = ref(false);
+        const pocketFilterCategory = ref('全部');
+        const pocketModal = ref({ open: false, isEdit: false, editId: null });
+        const pocketForm = ref({ category: '美食', title: '', note: '', photoUrl: '', lat: null, lng: null });
+        const pocketCandidates = ref([]);
+        const isSearchingPocketCandidates = ref(false);
+        const pocketMapsPaste = ref('');
+        const isSavingPocket = ref(false);
+
+        const activePocketList = computed(() => activeTrip.value?.pocketList || []);
+
+        const filteredPocketList = computed(() => {
+          if (pocketFilterCategory.value === '全部') return activePocketList.value;
+          return activePocketList.value.filter(i => i.category === pocketFilterCategory.value);
+        });
+
+        const togglePocketDrawer = () => {
+          showPocketDrawer.value = !showPocketDrawer.value;
+          if (showPocketDrawer.value) showTripOverview.value = false;
+        };
+
+        const toggleTripOverview = () => {
+          showTripOverview.value = !showTripOverview.value;
+          if (showTripOverview.value) showPocketDrawer.value = false;
+        };
+
+        const openPocketModal = (pk = null) => {
+          blurActiveInput();
+          pocketCandidates.value = [];
+          pocketMapsPaste.value = '';
+          if (pk) {
+            pocketModal.value = { open: true, isEdit: true, editId: pk.id };
+            pocketForm.value = { category: '美食', photoUrl: '', ...pk };
+          } else {
+            pocketModal.value = { open: true, isEdit: false, editId: null };
+            pocketForm.value = { category: '美食', title: '', note: '', photoUrl: '', lat: null, lng: null };
+          }
+        };
+
+        const onPocketTitleEnter = (ev) => {
+          if (ev.isComposing || ev.keyCode === 229) return;
+          ev.preventDefault();
+          runPocketCandidateSearch();
+        };
+
+        const runPocketCandidateSearch = async () => {
+          blurActiveInput();
+          const q = (pocketForm.value.title || '').trim();
+          if (!q) return;
+          isSearchingPocketCandidates.value = true;
+          pocketCandidates.value = [];
+          try {
+            pocketCandidates.value = await searchPlaceCandidates(q);
+            if (pocketCandidates.value.length === 0) {
+              showToast('附近查無候選地點，可改填英文店名或貼 Google Maps 網址', 'fa-solid fa-circle-info');
+            }
+          } finally {
+            isSearchingPocketCandidates.value = false;
+          }
+        };
+
+        const selectPocketCandidate = (cand) => {
+          pocketForm.value.lat = cand.lat;
+          pocketForm.value.lng = cand.lng;
+          pocketCandidates.value = [];
+          showToast(`已鎖定「${cand.name}」座標`);
+        };
+
+        const applyPocketMapsPaste = () => {
+          const parsed = parseMapsUrlOrCoords(pocketMapsPaste.value);
+          if (parsed.ok) {
+            pocketForm.value.lat = parsed.lat;
+            pocketForm.value.lng = parsed.lng;
+            if (!pocketForm.value.title.trim() && parsed.extractedTitle) {
+              pocketForm.value.title = parsed.extractedTitle;
+            }
+            pocketMapsPaste.value = '';
+            showToast('已解析並套用座標！');
+          } else {
+            showToast(parsed.reason || '無法解析網址座標', 'fa-solid fa-circle-exclamation');
+          }
+        };
+
+        const savePocketItem = async () => {
+          if (!activeTrip.value) return;
+          const cleanTitle = (pocketForm.value.title || '').trim();
+          if (!cleanTitle) {
+            showToast('請輸入地點名稱', 'fa-solid fa-circle-exclamation');
+            return;
+          }
+          ensureTripToolkitArrays(activeTrip.value);
+
+          let lat = (pocketForm.value.lat === null || pocketForm.value.lat === '' || pocketForm.value.lat === undefined) ? null : Number(pocketForm.value.lat);
+          let lng = (pocketForm.value.lng === null || pocketForm.value.lng === '' || pocketForm.value.lng === undefined) ? null : Number(pocketForm.value.lng);
+
+          if (!hasCoordinatePair(lat, lng)) {
+            isSavingPocket.value = true;
+            try {
+              const cands = await searchPlaceCandidates(cleanTitle);
+              const best = cands.find(c => c.distMeters <= 80000);
+              if (best) {
+                lat = best.lat;
+                lng = best.lng;
+              } else {
+                lat = null;
+                lng = null;
+              }
+            } finally {
+              isSavingPocket.value = false;
+            }
+          }
+
+          const payload = {
+            category: pocketForm.value.category || '景點',
+            title: cleanTitle,
+            note: (pocketForm.value.note || '').trim(),
+            photoUrl: sanitizeExternalUrl(pocketForm.value.photoUrl),
+            lat,
+            lng,
+            createdAt: Date.now()
+          };
+
+          if (pocketModal.value.isEdit) {
+            const idx = activeTrip.value.pocketList.findIndex(p => p.id === pocketModal.value.editId);
+            if (idx !== -1) activeTrip.value.pocketList[idx] = { ...payload, id: pocketModal.value.editId };
+            showToast('已更新口袋景點');
+          } else {
+            activeTrip.value.pocketList.unshift({
+              ...payload,
+              id: 'pck-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)
+            });
+            showPocketDrawer.value = true;
+            showTripOverview.value = false;
+            showToast(hasCoordinatePair(lat, lng) ? `已收藏「${cleanTitle}」並釘選於地圖` : `已收藏「${cleanTitle}」至口袋清單`, 'fa-solid fa-star');
+          }
+          pocketModal.value.open = false;
+          await persistActiveTrip();
+        };
+
+        const deletePocketItem = async (id) => {
+          if (!activeTrip.value) return;
+          ensureTripToolkitArrays(activeTrip.value);
+          activeTrip.value.pocketList = activeTrip.value.pocketList.filter(p => p.id !== id);
+          await persistActiveTrip();
+          showToast('已從口袋清單移除', 'fa-solid fa-trash');
+        };
+
+        const schedulePocketItem = async (pk, targetDayOverride = null) => {
+          if (!activeTrip.value || !pk) return;
+          ensureTripToolkitArrays(activeTrip.value);
+          const targetDay = Number(targetDayOverride) || selectedDay.value || 1;
+          const dayItems = (activeTrip.value.itinerary || [])
+            .filter(i => i.day === targetDay)
+            .sort(compareItineraryOrder);
+          const nextTime = dayItems.length
+            ? addMinutesToTimeStr(dayItems[dayItems.length - 1].time || '10:00', 90)
+            : '10:00';
+
+          const newItem = {
+            id: 'it-pck-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            day: targetDay,
+            time: nextTime,
+            category: pk.category || '景點',
+            bookingStatus: '無',
+            voucherUrl: '',
+            tickets: [],
+            photoUrl: sanitizeExternalUrl(pk.photoUrl),
+            title: pk.title,
+            note: pk.note || '',
+            lat: hasCoordinatePair(pk.lat, pk.lng) ? Number(pk.lat) : null,
+            lng: hasCoordinatePair(pk.lat, pk.lng) ? Number(pk.lng) : null
+          };
+
+          activeTrip.value.itinerary.push(newItem);
+          activeTrip.value.pocketList = activeTrip.value.pocketList.filter(p => p.id !== pk.id);
+          selectedDay.value = targetDay;
+          selectedMapItemId.value = newItem.id;
+          await persistActiveTrip();
+          showToast(`已將「${pk.title}」排入 Day ${targetDay} (${nextTime})！`, 'fa-solid fa-calendar-check');
+        };
+
+        const moveItineraryToPocket = async (item) => {
+          if (!activeTrip.value || !item) return;
+          ensureTripToolkitArrays(activeTrip.value);
+          activeTrip.value.pocketList.unshift({
+            id: 'pck-mv-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            category: item.category || '景點',
+            title: item.title,
+            note: item.note || '',
+            photoUrl: sanitizeExternalUrl(item.photoUrl),
+            lat: hasCoordinatePair(item.lat, item.lng) ? Number(item.lat) : null,
+            lng: hasCoordinatePair(item.lat, item.lng) ? Number(item.lng) : null,
+            createdAt: Date.now()
+          });
+          activeTrip.value.itinerary = activeTrip.value.itinerary.filter(i => i.id !== item.id);
+          if (selectedMapItemId.value === item.id) selectedMapItemId.value = null;
+          await persistActiveTrip();
+          showToast(`已將「${item.title}」移回備選口袋清單`, 'fa-solid fa-star');
+        };
+
+        const focusPocketOnMap = (pk) => {
+          if (!hasCoordinatePair(pk.lat, pk.lng)) return;
+          showPocketOnMap.value = true;
+          if (isDesktopSplit.value && activeTab.value === 'itinerary') {
+            nextTick(() => {
+              ensureActiveMapsSynced(false);
+              setTimeout(() => splitMapCtrl.focusItem(pk, 'pocket:' + pk.id), 140);
+            });
+            return;
+          }
+          activeTab.value = 'map';
+          nextTick(() => {
+            setTimeout(() => {
+              mainMapCtrl.init();
+              mainMapCtrl.focusItem(pk, 'pocket:' + pk.id);
+            }, 220);
+          });
+        };
+
+        // ==========================================
+        // CURRENCY EXCHANGE LOG & WEIGHTED AVERAGE RATE ENGINE (外幣換匯紀錄)
+        // ==========================================
+        const showExchangeLog = ref(false);
+        const exchangeForm = ref({
+          date: getTodayIsoDate(),
+          twdAmount: null,
+          foreignAmount: null,
+          note: ''
+        });
+
+        const activeExchangeRecords = computed(() => {
+          const list = activeTrip.value?.exchangeRecords;
+          return Array.isArray(list) ? list : [];
+        });
+
+        const formatFxRate = (rate) => {
+          const r = Number(rate);
+          if (!Number.isFinite(r) || r <= 0) return '0';
+          if (r < 0.05) return r.toFixed(5);
+          if (r < 1) return r.toFixed(4);
+          return r.toFixed(3);
+        };
+
+        const previewBatchRateText = computed(() => {
+          const twd = Number(exchangeForm.value.twdAmount);
+          const fgn = Number(exchangeForm.value.foreignAmount);
+          if (!Number.isFinite(twd) || !Number.isFinite(fgn) || twd <= 0 || fgn <= 0) return '';
+          return `1 ${activeTrip.value?.currencyCode || ''} = ${formatFxRate(twd / fgn)} TWD`;
+        });
+
+        const exchangeSummary = computed(() => {
+          const list = activeExchangeRecords.value;
+          const totalTwd = list.reduce((sum, r) => sum + (Number(r.twdAmount) || 0), 0);
+          const totalForeign = list.reduce((sum, r) => sum + (Number(r.foreignAmount) || 0), 0);
+          const avgRate = totalForeign > 0 ? totalTwd / totalForeign : 0;
+          const avgRateRounded = avgRate > 0
+            ? (avgRate < 0.05 ? Number(avgRate.toFixed(5)) : Number(avgRate.toFixed(4)))
+            : 0;
+          const spentForeignCash = (activeTrip.value?.expenses || []).reduce((sum, e) => {
+            if (!e || e.isSettlement || e.currency === 'TWD') return sum;
+            return sum + (Number(e.amount) || 0);
+          }, 0);
+          const remainingForeign = totalForeign - spentForeignCash;
+          return {
+            count: list.length,
+            totalTwd,
+            totalForeign,
+            avgRate,
+            avgRateRounded,
+            spentForeignCash,
+            remainingForeign
+          };
+        });
+
+        const addExchangeRecord = async () => {
+          if (isReadOnlyMode.value || !activeTrip.value) return;
+          const twd = Number(exchangeForm.value.twdAmount);
+          const fgn = Number(exchangeForm.value.foreignAmount);
+          if (!Number.isFinite(twd) || twd <= 0 || !Number.isFinite(fgn) || fgn <= 0) {
+            showToast('請輸入大於 0 的台幣與外幣金額', 'fa-solid fa-circle-exclamation');
+            return;
+          }
+          ensureTripToolkitArrays(activeTrip.value);
+          const batchRate = twd / fgn;
+          activeTrip.value.exchangeRecords.unshift({
+            id: 'fx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            date: exchangeForm.value.date || getTodayIsoDate(),
+            twdAmount: twd,
+            foreignAmount: fgn,
+            rate: batchRate,
+            note: (exchangeForm.value.note || '').trim()
+          });
+          exchangeForm.value = {
+            date: exchangeForm.value.date || getTodayIsoDate(),
+            twdAmount: null,
+            foreignAmount: null,
+            note: ''
+          };
+          await persistActiveTrip();
+          showToast(`已新增換匯紀錄（均價 ${formatFxRate(exchangeSummary.value.avgRate)}）`, 'fa-solid fa-money-bill-transfer');
+        };
+
+        const deleteExchangeRecord = async (id) => {
+          if (isReadOnlyMode.value || !activeTrip.value) return;
+          ensureTripToolkitArrays(activeTrip.value);
+          activeTrip.value.exchangeRecords = activeTrip.value.exchangeRecords.filter(r => r.id !== id);
+          await persistActiveTrip();
+          showToast('已刪除換匯紀錄', 'fa-solid fa-trash');
+        };
+
+        const applyWeightedAverageRate = async () => {
+          if (isReadOnlyMode.value || !activeTrip.value) return;
+          const nextRate = exchangeSummary.value.avgRateRounded;
+          if (!nextRate || nextRate <= 0) return;
+          activeTrip.value.exchangeRate = nextRate;
+          await persistActiveTrip();
+          showToast(`已套用真實平均匯率：1 ${activeTrip.value.currencyCode} = ${nextRate} TWD`, 'fa-solid fa-circle-check');
+        };
+
         const handleKeydown = (e) => {
           if (e.key !== 'Escape') return;
           if (bigCard.value.open) { bigCard.value.open = false; return; }
           if (printModal.value.open) { closePrintModal(); return; }
           if (confirmModal.value.open) { confirmModal.value.open = false; return; }
+          if (pocketModal.value.open) { pocketModal.value.open = false; return; }
           if (assistantModal.value.open) { assistantModal.value.open = false; return; }
           if (tripEditModal.value.open) { tripEditModal.value.open = false; return; }
           if (tripDuplicateModal.value.open) { tripDuplicateModal.value.open = false; return; }
@@ -12116,6 +13719,47 @@
           parseTextWithGeminiAi,
           addSingleAiItemToTrip,
           addAllAiItemsToTrip,
+          mapRichMarkers,
+          showPocketOnMap,
+          pocketMapItems,
+          toggleMapRichMarkers,
+          togglePocketOnMap,
+          getSpotThumbUrl,
+          onSpotThumbError,
+          showPocketDrawer,
+          pocketFilterCategory,
+          pocketModal,
+          pocketForm,
+          pocketCandidates,
+          isSearchingPocketCandidates,
+          pocketMapsPaste,
+          isSavingPocket,
+          activePocketList,
+          filteredPocketList,
+          togglePocketDrawer,
+          toggleTripOverview,
+          openPocketModal,
+          onPocketTitleEnter,
+          runPocketCandidateSearch,
+          selectPocketCandidate,
+          applyPocketMapsPaste,
+          savePocketItem,
+          deletePocketItem,
+          schedulePocketItem,
+          moveItineraryToPocket,
+          focusPocketOnMap,
+          isReadOnlyMode,
+          copyReadOnlyShareLink,
+          showVoucherFolder,
+          showExchangeLog,
+          exchangeForm,
+          activeExchangeRecords,
+          formatFxRate,
+          previewBatchRateText,
+          exchangeSummary,
+          addExchangeRecord,
+          deleteExchangeRecord,
+          applyWeightedAverageRate,
           toast,
           confirmModal,
           openConfirm,
