@@ -36,6 +36,106 @@
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
 
   <style>
+    /* Anti-FOUC: Hide uncompiled Vue template completely until mounted */
+    [v-cloak] {
+      display: none !important;
+    }
+
+    /* Lightweight Pure-CSS Launch Splash Screen (Paints at 0ms before CDN scripts finish) */
+    #app-boot-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #FAF8F2 0%, #F2EFE6 100%);
+      color: #1E293B;
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    #app-boot-splash.boot-splash-hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .boot-splash-emblem {
+      width: 68px;
+      height: 68px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #3D5A45, #293E2F);
+      box-shadow: 0 12px 28px rgba(61, 90, 69, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      animation: boot-float 2.2s ease-in-out infinite;
+    }
+    .boot-splash-title {
+      font-family: 'Noto Serif TC', Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: #1E293B;
+      letter-spacing: 0.04em;
+      margin: 0;
+    }
+    .boot-splash-sub {
+      font-size: 12px;
+      font-weight: 500;
+      color: #64748B;
+      margin: 6px 0 18px 0;
+    }
+    .boot-splash-bar {
+      width: 144px;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(61, 90, 69, 0.14);
+      overflow: hidden;
+      position: relative;
+    }
+    .boot-splash-bar-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 48%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #3D5A45, #D4A359);
+      animation: boot-slide 1.15s ease-in-out infinite;
+    }
+    #app-boot-slow {
+      display: none;
+      margin-top: 18px;
+      text-align: center;
+    }
+    #app-boot-slow p {
+      font-size: 11px;
+      color: #64748B;
+      margin: 0 0 8px 0;
+    }
+    #app-boot-slow button {
+      appearance: none;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #1E293B;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      cursor: pointer;
+    }
+    @keyframes boot-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes boot-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(230%); }
+    }
+
     /* Base App Styling */
     html, body {
       background-color: #E6E4DD;
@@ -632,7 +732,8 @@
         border-radius: 0 !important;
         padding: 0 !important;
       }
-      .print-no-show {
+      .print-no-show,
+      #app-boot-splash {
         display: none !important;
       }
       .pdf-grid-2 {
@@ -657,9 +758,36 @@
 </head>
 <body class="flex items-center justify-center sm:p-4">
 
+  <!-- Lightweight Launch Splash Screen (Auto-removed once Vue mounts) -->
+  <div id="app-boot-splash" role="status" aria-live="polite">
+    <div class="boot-splash-emblem" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="44" height="44">
+        <circle cx="64" cy="64" r="36" fill="none" stroke="#FAF7F2" stroke-width="6.5" />
+        <path d="M40 74 Q64 40 88 58" fill="none" stroke="#D4A359" stroke-width="6.5" stroke-linecap="round" />
+        <circle cx="88" cy="58" r="6.5" fill="#FAF7F2" />
+      </svg>
+    </div>
+    <p class="boot-splash-title">全球旅伴</p>
+    <p class="boot-splash-sub">正在載入你的旅程資料…</p>
+    <div class="boot-splash-bar" aria-hidden="true">
+      <div class="boot-splash-bar-fill"></div>
+    </div>
+    <div id="app-boot-slow">
+      <p>網路連線較慢，請稍候或重新整理</p>
+      <button type="button" onclick="window.location.reload()">重新整理</button>
+    </div>
+  </div>
+  <script>
+    window.__bootSplashTimer = setTimeout(function () {
+      var slowEl = document.getElementById('app-boot-slow');
+      if (slowEl) slowEl.style.display = 'block';
+    }, 7000);
+  </script>
+
   <!-- Main Vue App Container (Mobile Fullscreen / Desktop Phone Frame) -->
   <div
     id="app"
+    v-cloak
     :style="themeCssVars"
     class="theme-shell relative w-full h-[100dvh] sm:h-[calc(100dvh-32px)] sm:max-h-none max-w-[1440px] mx-auto sm:rounded-[2rem] sm:shadow-2xl sm:border sm:border-white/80 flex flex-col overflow-hidden select-none"
   >
@@ -14708,6 +14836,25 @@
         };
       }
     }).mount('#app');
+
+    // Smoothly dismiss launch splash screen after Vue has painted the first compiled frame
+    if (window.__bootSplashTimer) {
+      clearTimeout(window.__bootSplashTimer);
+      window.__bootSplashTimer = null;
+    }
+    const dismissBootSplash = () => {
+      const splashEl = document.getElementById('app-boot-splash');
+      if (!splashEl) return;
+      splashEl.classList.add('boot-splash-hide');
+      setTimeout(() => {
+        if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
+      }, 320);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(dismissBootSplash));
+    } else {
+      setTimeout(dismissBootSplash, 60);
+    }
   </script>
 </body>
 </html>
